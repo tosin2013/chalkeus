@@ -586,8 +586,8 @@ yours:
   Runs are allowed, and readiness notes the warning.
 
 Every attempt also records **P11r**: neither the reference's path nor its hash is in the worker's
-ConfigMaps or prompt, and nothing beyond the usual three inputs was staged. A run never loads a
-reference; P11r proves it, and the audit's AU04 requires it.
+ConfigMaps or prompt. It doesn't inspect the staged inputs themselves (a run has no code that
+loads a reference). The audit's AU04 requires it wherever it was recorded.
 
 ### Scoring the test author: the eval set
 

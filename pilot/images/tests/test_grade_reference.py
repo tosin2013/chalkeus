@@ -114,6 +114,43 @@ class Reference(Modes):
         self.assertEqual(len(grade.AUTHOR_OUTPUT), 4)  # 1 base run + 3 reference runs
         self.assertIn("on the base (must fail)", grade.AUTHOR_OUTPUT[0])
 
+    def test_reference_output_never_reaches_grade_json(self):
+        self.reference("def greet(n):\n    raise RuntimeError('REF_SECRET')\n")
+        r = self.ref(author_check=True)
+        self.assertEqual(r["failure"], "REFERENCE_BROKEN")
+        self.assertNotIn("REF_SECRET", str(r))
+        self.assertIn("REF_SECRET", "".join(grade.AUTHOR_OUTPUT))
+
+    def test_a_timeout_is_no_result_on_either_side(self):
+        for cond in ("not hasattr(app, 'shout')", "hasattr(app, 'shout')"):
+            write(self.grading, "overlay/tests/test_hidden.py",
+                  f"import app, time\nif {cond}: time.sleep(9)\nelse: assert hasattr(app, 'shout')\n")
+            r = self.ref(command_timeout_s=2)
+            self.assertEqual(r["failure"], "REFERENCE_NOT_MEASURED", r["files"])
+
+    def test_a_command_that_cannot_start_is_no_result(self):
+        self.assertEqual(self.ref(hidden_test_command="nosuchcmd {files}")["failure"], "REFERENCE_NOT_MEASURED")
+
+    def red_base(self):
+        write(self.repo, "app.py", "def greet(n):\n    return 'broken'\n")
+        sh(self.repo, "commit", "-qam", "bump")
+        self.base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=self.repo, text=True).strip()
+        sh(self.repo, "bundle", "create", "-q", str(self.inp / "base.bundle"), "main")
+        self.reference(SHOUT)
+
+    def test_a_red_base_proves_nothing_without_a_focused_command(self):
+        self.red_base()
+        r = self.ref(dependency=True)
+        self.assertEqual((r["failure"], r["files"][0]["verdict"]), ("REFERENCE_NEEDS_FOCUSED_COMMAND", "not_measured"))
+        ok = self.ref(dependency=True, hidden_test_command="python3 -m unittest -q {files}")
+        self.assertEqual(ok["result"], "pass", ok)
+
+    def test_a_red_base_still_names_a_test_that_fails_on_the_reference(self):
+        # SC-001 (documcp 004): a file that doesn't compile, on a dependency bump's red base.
+        self.red_base()
+        write(self.grading, "overlay/tests/test_hidden.py", "this is not python\n")
+        self.assertEqual(self.ref(dependency=True)["failure"], "DRAFT_FAILS_ON_REFERENCE")
+
 
 if __name__ == "__main__":
     unittest.main()
