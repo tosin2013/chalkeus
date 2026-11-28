@@ -446,7 +446,15 @@ def run_with(meta, grading, tree, test, helpers, limit):
     return rc, out
 
 
+def outcome(rc):
+    """A timeout, or a command that couldn't start, is no test result: it neither shows that a test
+    fails on the base nor that it fails on the reference."""
+    return "no_result" if rc in NO_TEST_RESULT else ("pass" if rc == 0 else "fail")
+
+
 def file_verdict(base, refs):
+    if "no_result" in (base, *refs):
+        return "not_measured"
     if base == "pass":
         return "passes_on_base"
     if all(r == "pass" for r in refs):
@@ -485,35 +493,53 @@ def reference(meta, inp, grading, work, repo):
             rc, out = run(["git", "apply", "--index", "--whitespace=nowarn", patch], cwd=ref)
         if rc == 0:
             rc, out = run([*GIT_ID, "commit", "--quiet", "--no-verify", "-m", "reference"], cwd=ref)
-        ok, detail = rc == 0, ("reference patch applied" if rc == 0 else "the reference patch does not apply to the base: " + out[-1500:])
+        ok, detail = rc == 0, ("reference patch applied" if rc == 0 else "the reference patch does not apply to the base\n" + hidden_summary(rc, out))
+        if rc != 0 and show:
+            AUTHOR_OUTPUT.append(f"===== applying the reference: exit {rc} =====\n{out}\n")
     if not add("R1_reference_applies", "pass" if ok else "fail", detail):
         failure = "REFERENCE_DOESNT_APPLY"
     else:
-        rc, out = project_tests(meta, ref)
+        rc, out = project_tests(meta, ref, limit)
         clean_tree(ref)
+        suite = outcome(rc)
+        if suite != "pass" and show:
+            AUTHOR_OUTPUT.append(f"===== the project's tests with the reference: exit {rc} =====\n{out}\n")
         if not add("R2_reference_suite_passes", "pass" if rc == 0 else "fail",
                    ("the project's tests pass with the reference change\n" if rc == 0 else
-                    "the project's tests FAIL with the reference change: fix the reference\n") + out):
-            failure = "REFERENCE_BROKEN"
+                    "the project's tests gave no result with the reference change\n" if suite == "no_result" else
+                    "the project's tests FAIL with the reference change: fix the reference\n") + hidden_summary(rc, out)):
+            # The output can quote the reference's source: owner's terminal only, never grade.json.
+            failure = "REFERENCE_NOT_MEASURED" if suite == "no_result" else "REFERENCE_BROKEN"
         else:
             tests, helpers = hidden_files(grading, meta)
             for t in tests:
                 rc, out = run_with(meta, grading, repo, t, helpers, limit)
-                b = "pass" if rc == 0 else "fail"
+                b = outcome(rc)
                 if show:
                     AUTHOR_OUTPUT.append(f"===== {t} on the base (must fail): exit {rc} =====\n{out}\n")
                 refs = []
                 for i in range(repeats):
                     rc, out = run_with(meta, grading, ref, t, helpers, limit)
-                    refs.append("pass" if rc == 0 else "fail")
+                    refs.append(outcome(rc))
                     if show:
                         AUTHOR_OUTPUT.append(f"===== {t} on the reference, run {i + 1}/{repeats} (must pass): exit {rc} =====\n{out}\n")
                 files.append({"path": t, "base": b, "reference": refs, "verdict": file_verdict(b, refs)})
             verdicts = [f["verdict"] for f in files]
-            for code, v in (("DRAFT_FAILS_ON_REFERENCE", "fails_on_reference"), ("DRAFT_FLAKY", "flaky"),
+            for code, v in (("REFERENCE_NOT_MEASURED", "not_measured"), ("DRAFT_FAILS_ON_REFERENCE", "fails_on_reference"), ("DRAFT_FLAKY", "flaky"),
                             ("DRAFT_PASSES_ON_BASE", "passes_on_base")):
                 if failure is None and v in verdicts:
                     failure = code
+            if failure is None and not meta.get("hidden_test_command"):
+                # Without a focused command a file's "fail on the base" means something only if the
+                # base's own suite passes there. On a red base (a 029 bump) every file would look
+                # proven, even one the test runner never collects.
+                rc, _ = project_tests(meta, repo)
+                clean_tree(repo)
+                if rc != 0:
+                    failure = "REFERENCE_NEEDS_FOCUSED_COMMAND"
+                    for f in files:
+                        f["verdict"] = "not_measured"
+                    verdicts = [f["verdict"] for f in files]
             proven = sum(1 for v in verdicts if v == "proven")
             summary = f"{proven} of {len(files)} hidden test file(s) proven ({repeats} reference runs each)"
             if not files:

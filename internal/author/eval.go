@@ -310,7 +310,7 @@ func (ee EvalEnv) runCase(ctx context.Context, c EvalCase, runDir string, r *Eva
 			code = ae.Code
 		}
 		cr.Outcome, cr.Reason = "unproven", code
-		if code == CodeDraftGraderError || code == CodeReferenceBroken || code == CodeReferenceDoesntApply || code == "error" {
+		if code == CodeDraftGraderError || code == CodeReferenceBroken || code == CodeReferenceDoesntApply || code == CodeReferenceNotMeasured || code == CodeReferenceNeedsFocused || code == "error" {
 			cr.Outcome = "error"
 			if code == "error" {
 				cr.Reason = cerr.Error()

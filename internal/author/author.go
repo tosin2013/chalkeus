@@ -30,6 +30,8 @@ const (
 	CodeDraftFlaky            = "DRAFT_FLAKY"
 	CodeReferenceBroken       = "REFERENCE_BROKEN"
 	CodeReferenceDoesntApply  = "REFERENCE_DOESNT_APPLY"
+	CodeReferenceNotMeasured  = "REFERENCE_NOT_MEASURED"
+	CodeReferenceNeedsFocused = "REFERENCE_NEEDS_FOCUSED_COMMAND"
 	exitFail, exitError       = 1, 2
 	exitRefuse                = 10
 )

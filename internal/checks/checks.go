@@ -220,7 +220,7 @@ func (d Deps) RunWorkerChecks(run *evidence.Run, imgs map[string]string, task st
 		ok, detail := HiddenTestsAbsent(run.Dir, cmText.String(), string(promptText), []string{"base.bundle", "meta.json", "prompt.md"})
 		d.rec(run, "P11", "014 FR-008", ok, "no hidden-test file reaches the worker (ConfigMaps, staged inputs, prompt)", unit, detail)
 		ok, detail = ReferenceAbsent(run.State, cmText.String(), string(promptText), []string{"base.bundle", "meta.json", "prompt.md"})
-		d.rec(run, "P11r", "041 FR-010", ok, "no reference change reaches the worker (path or hash in ConfigMaps or prompt; staged inputs)", unit, detail)
+		d.rec(run, "P11r", "041 FR-010", ok, "no reference change reaches the worker (path or hash in ConfigMaps or prompt)", unit, detail)
 	}
 	// P06/P07 network, from the probe twin
 	func() {
@@ -365,8 +365,8 @@ func HiddenTestsAbsent(runDir, configMaps, prompt string, staged []string) (bool
 }
 
 // ReferenceAbsent is P11r's rule (041 FR-010): the reference changes readiness recorded (path and
-// hash) appear in neither the worker's ConfigMaps nor its prompt, and the staged inputs are exactly the expected three. A run never loads a
-// reference, so this holds by construction; the check proves it per attempt.
+// hash) appear in neither the worker's ConfigMaps nor its prompt, and the expected staged inputs hold nothing else. The caller passes the expected
+// input names, as for P11, so this doesn't observe what was actually staged.
 func ReferenceAbsent(state map[string]any, configMaps, prompt string, staged []string) (bool, string) {
 	r, _ := state["readiness"].(map[string]any)
 	refs, _ := r["references"].([]any)

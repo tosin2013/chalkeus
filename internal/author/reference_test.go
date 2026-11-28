@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/tosin2013/chalkeus/internal/config"
+	"github.com/tosin2013/chalkeus/internal/evidence"
 	"github.com/tosin2013/chalkeus/internal/proof"
 	"github.com/tosin2013/chalkeus/internal/readiness"
 )
@@ -164,3 +165,19 @@ func TestManifestChangeReachesTheCheck(t *testing.T) {
 }
 
 func mustJSON(v any) []byte { b, _ := json.Marshal(v); return b }
+
+// The grader's report is decoded with evidence.Decode (json.Number), not float64.
+func TestReferenceOutcomeReadsADecodedReport(t *testing.T) {
+	var r map[string]any
+	if err := evidence.Decode([]byte(`{"mode":"reference","result":"pass","repeats":3,"files":[{"path":"a","verdict":"proven"}]}`), &r); err != nil {
+		t.Fatal(err)
+	}
+	if rr, _ := ReferenceOutcome(r, ReferenceFile{}); rr.Repeats != 3 {
+		t.Fatalf("repeats=%d", rr.Repeats)
+	}
+	for _, c := range []string{CodeReferenceNotMeasured, CodeReferenceNeedsFocused} {
+		if _, code := ReferenceOutcome(refReport(c, "not_measured"), ReferenceFile{}); code != c || redraftable[c] {
+			t.Fatalf("%s: %s", c, code)
+		}
+	}
+}

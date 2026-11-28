@@ -790,6 +790,11 @@ These entries apply only with `FORGE_GITHUB_ISSUES=on` or `FORGE_GITHUB_APPROVAL
     `references/NNN.patch` in the companion.
   - `REFERENCE_DOESNT_APPLY` (041): the reference doesn't apply to the base (the default branch
     moved on); regenerate it against the current base.
+  - `REFERENCE_NOT_MEASURED` (041): a test command timed out or couldn't start, so nothing was
+    proven. Check the test command and the toolchain's limits.
+  - `REFERENCE_NEEDS_FOCUSED_COMMAND` (041): the base's own tests fail (usual for a dependency
+    item), so the whole suite can't show that a hidden file runs at all. Set
+    `FORGE_HIDDEN_TEST_COMMAND` to a command that runs only `{files}` and fails when it finds no test.
   - `NO_REFERENCE` (041, `author prove`): the companion has no `references/NNN.patch` for the
     item; add one, or record `reference: none` (see
     [`HIDDEN_TESTS_UNVERIFIED`](#hidden-tests-unverified)).

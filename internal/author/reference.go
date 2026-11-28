@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/tosin2013/chalkeus/internal/config"
@@ -58,6 +59,7 @@ func LoadReference(t config.Target, item, slice string) (ReferenceFile, error) {
 var referenceCodes = map[string]string{
 	"DRAFT_FAILS_ON_REFERENCE": CodeDraftFailsOnReference, "DRAFT_PASSES_ON_BASE": CodeDraftPassesOnBase,
 	"DRAFT_FLAKY": CodeDraftFlaky, "REFERENCE_BROKEN": CodeReferenceBroken, "REFERENCE_DOESNT_APPLY": CodeReferenceDoesntApply,
+	"REFERENCE_NOT_MEASURED": CodeReferenceNotMeasured, "REFERENCE_NEEDS_FOCUSED_COMMAND": CodeReferenceNeedsFocused,
 }
 
 // referenceDetail is what each code tells the author or owner.
@@ -67,6 +69,8 @@ var referenceDetail = map[string]string{
 	CodeDraftFlaky:            "a hidden test file passed and failed across runs on the reference change; make it deterministic",
 	CodeReferenceBroken:       "the project's own tests fail with the reference change applied; the owner fixes the reference",
 	CodeReferenceDoesntApply:  "the reference patch doesn't apply to the base; the owner updates the reference",
+	CodeReferenceNotMeasured:  "a test command timed out or could not start, so nothing was proven either way; check the test command and limits",
+	CodeReferenceNeedsFocused: "the base's own tests already fail (for example with an approved dependency bump), so the whole suite can't show that these tests run; set FORGE_HIDDEN_TEST_COMMAND",
 	CodeDraftGraderError:      "the grader could not finish the reference check; see its grade.json and try again",
 }
 
@@ -74,8 +78,9 @@ var referenceDetail = map[string]string{
 // when every file is proven).
 func ReferenceOutcome(report map[string]any, rf ReferenceFile) (*ReferenceResult, string) {
 	rr := &ReferenceResult{Result: "failed", ReferencePath: rf.Path, ReferenceSHA256: rf.SHA256(), CompanionCommit: rf.Commit}
-	if n, ok := report["repeats"].(float64); ok {
-		rr.Repeats = int(n)
+	// evidence.Decode yields json.Number, so read the number from its text.
+	if n, err := strconv.Atoi(fmt.Sprint(report["repeats"])); err == nil {
+		rr.Repeats = n
 	}
 	files, _ := report["files"].([]any)
 	for _, x := range files {
