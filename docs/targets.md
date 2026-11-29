@@ -558,7 +558,8 @@ of the item, kept in the private companion, that the drafted tests must pass on.
   the file goes, for example `npx jest {files}` or `python -m pytest {files}`.
 - **Who sees what:** the reference is read from the companion into memory and staged only to the
   grader, never to the test author's workspace or a build worker. The tests' output on the base
-  and the reference is printed in the terminal that ran the check and never stored.
+  and the reference is printed in the terminal that ran the check and kept out of the evidence.
+  Until the grading namespace is deleted, the grader pod's log holds it too.
 - **Without a reference** the check says the reference check was skipped, and the pull request
   says so too.
 - Codes: `DRAFT_FAILS_ON_REFERENCE`, `DRAFT_PASSES_ON_BASE`, `DRAFT_FLAKY` (the draft's
@@ -581,6 +582,8 @@ yours:
   It runs the same reference check on the companion's merged tests and, when every file is
   proven, opens a companion pull request that adds only `proofs/004.json`. Merge it. A failed
   check opens nothing and prints the tests' output in your terminal.
+  Watch it from your own terminal as described in
+  [Watching a reference check](#watching-a-reference-check).
 - **Decide there is no reference** and commit the proof yourself:
   `{"version": 1, "item": "004", "reference": "none", "result": "none", "decided_by": "<you>"}`.
   Runs are allowed, and readiness notes the warning.
@@ -588,6 +591,42 @@ yours:
 Every attempt also records **P11r**: neither the reference's path nor its hash is in the worker's
 ConfigMaps or prompt. It doesn't inspect the staged inputs themselves (a run has no code that
 loads a reference). The audit's AU04 requires it wherever it was recorded.
+
+### Watching a reference check
+
+`author check` and `author prove` run the reference check as one grader Job in the item's grading
+namespace, `pilot-g-NNN`. It is quiet for long stretches: the grader captures each test command's
+output and writes everything at the end, so an empty log doesn't mean it is stuck.
+
+Add `-vv` to the command for pod phases and Kubernetes events, or use `kubectl`:
+
+```sh
+kubectl --context kind-chalkeus-m1 -n pilot-g-004 get pods -w
+kubectl --context kind-chalkeus-m1 -n pilot-g-004 get events --sort-by=.lastTimestamp
+```
+
+Pod states and events hold no test content, so a session that drives runs may read them. These
+are for the owner only, in their own terminal:
+
+- **The pod's log** (`kubectl logs`): when the check ends, it holds the result with the hidden
+  tests' output, base64-encoded, until the grading namespace is deleted.
+- **The grader's processes** (`kubectl exec`): they can name the hidden test files.
+- **The command itself:** it prints the hidden tests' output when it finishes. Run it in a
+  separate terminal. In an agent session's `!` prompt, the output lands in that session.
+
+How long it takes: the project's tests run once with the reference, then each hidden test file
+runs once on the base and `FORGE_REFERENCE_REPEATS` times on the reference. One file with the
+default of 3 is 5 test commands, or 6 when everything passed and there is no
+`FORGE_HIDDEN_TEST_COMMAND` (the base's own tests run once more). `FORGE_GRADER_DEADLINE_S` limits the whole Job.
+
+Two things to avoid while it runs:
+
+- **A second check or run of the same item.** They share the grading namespace (and a target's
+  checks and runs share its proxies), and whichever finishes first deletes the namespace under the
+  other. The second can fail with a misleading `TOOLCHAIN_CONTRACT: … (DeadlineExceeded)`. Forge
+  doesn't refuse this yet.
+- **Ctrl-C.** `author prove` stops without cleaning up. See
+  [Reference check interrupted](troubleshooting.md#reference-interrupted).
 
 ### Scoring the test author: the eval set
 
