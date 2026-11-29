@@ -53,6 +53,7 @@ instead.
 | Every attempt fails at `G1_bundle_applies` with `harness_error`, 0 tokens, and the worker log shows `provider.auth` / 401 | [Model key rejected](#model-key) |
 | A run refuses with `HIDDEN_TESTS_IN_TARGET` | [Hidden tests in the target](#hidden-in-target) |
 | `./chalkeus forge author` refuses or fails (`COMPANION_NOT_EMPTY`, `DRAFT_PR_OPEN`, `AUTHOR_CAN_WRITE_TARGET`, `LEVEL_NEEDS_CLUSTER_MODE`, `DRAFT_*`, `MAP_INVALID`) | [Test author](#test-author) |
+| `author prove` or `author check` is silent, was interrupted, or ran twice at once | [Reference check interrupted](#reference-interrupted) |
 
 ---
 
@@ -817,6 +818,28 @@ These entries apply only with `FORGE_GITHUB_ISSUES=on` or `FORGE_GITHUB_APPROVAL
 - **Confirm:** `./chalkeus forge author status --target <name> --item NNN` shows `checked(pass)`, then
   `submitted`.
 - **Source:** `internal/author/`.
+
+<a id="reference-interrupted"></a>
+### Reference check interrupted: no verdict, or two copies at once
+
+- **Symptom:** `author prove` or `author check` ends without a `reference check:` line, or fails with
+  `TOOLCHAIN_CONTRACT: the probe produced no result (DeadlineExceeded)` while another copy runs.
+- **Cause:** it was stopped (Ctrl-C, closed terminal), or a second check or run of the same item
+  shared `pilot-g-NNN`, and the first to finish deleted the namespace. A pasted terminal block
+  in an agent's `!` prompt can start a second copy: bash runs every line of it.
+- **Not a verdict:** neither case says anything about the hidden tests or the reference.
+- **Silence alone is normal:** see
+  [Watching a reference check](targets.md#watching-a-reference-check).
+- **Fix:**
+  1. Check that nothing is still running: `pgrep -af 'forge author'`. Let a running copy finish.
+  2. When none is running, delete what an interrupted one left:
+     `kubectl --context kind-chalkeus-m1 delete ns pilot-g-NNN --ignore-not-found`.
+  3. Delete its staged inputs, which hold the hidden tests (`overlay.tar`):
+     `rm -r pilot/.build/inputs/prove-<id>`. `<id>` is the folder name under the evidence root's
+     `proves/`. An agent session must not open that folder.
+  4. Run the command again, once, in a separate terminal.
+- **Confirm:** it prints `reference check: …`, and `proves/<id>/prove.json` exists.
+- **Source:** `internal/pipeline/author.go` (`itemCheck`), `internal/author/prove.go`.
 
 <a id="item-toolchain"></a>
 ### Toolchain or dependencies: `TOOLCHAIN_CONTRACT` or `PREFETCH_FAILED`
