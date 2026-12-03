@@ -1,7 +1,31 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.45.2 → 1.45.3 (this revision)
+Version change: 1.45.3 → 1.46.0 (this revision)
+Bump rationale: MINOR — six new planned items, 042–047. No existing item changed.
+Changes this revision (owner go-ahead 2026-12-03, Tosin Akinosho):
+  - 042 (new, planned): crash recovery. No duplicate PRs after a retry, and resume a crashed run.
+  - 043 (new, planned): usage and cost capture. Attempt usage that survives every exit, and a
+    dollar cap that uses declared model prices.
+  - 044 (new, planned): brownfield onboarding audit with a hard stop on unknown findings, in
+    front of the spec-status issues-to-roadmap loop. Clearing is batched, not one planning PR
+    per issue: Chalkeus shows the draft issue text for every unknown finding; the owner approves
+    each issue (one approval per issue, the publisher writes each); one planning PR, merged by
+    the owner, records all the new `Issue #N` links and any Scope (out) records through
+    `/speckit.roadmap.write`; onboarding then re-runs and must reach zero unknown findings. A
+    GitHub write is never bundled with a roadmap edit in one proposal.
+  - 045 (new, planned): rework from PR review. One approved, isolated attempt that answers the
+    owner's review of a draft PR.
+  - 046 (new, planned): outcome report. Cost per verified item, attempts to first pass, time
+    to verified.
+  - 047 (new, planned): lessons loop. Repeated failures become proposed doc, config and
+    planning changes that a human approves.
+  - Deferred, not this revision: a one-time rewrite of lowercase `issue #N` links to capital-I
+    `Issue #N` is a separate proposal. Follow-ups: none beyond that.
+Specs affected: 042, 043, 044, 045, 046, 047 (new)
+Open questions added/resolved: none
+
+Prior: Version change: 1.45.2 → 1.45.3
 Bump rationale: PATCH — status transition: 041 in-progress (US1, the test-author model, built).
 Changes this revision (owner go-ahead 2026-11-28, Tosin Akinosho):
   - 041 → in-progress: US1 adds FORGE_AUTHOR_MODEL (any model of the worker's provider, free or
@@ -2820,6 +2844,580 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   Anthropic" (2026-10-15); "When to use multi-agent systems" (Anthropic, 2026-01-23); Paradigm 3,
   "Swarms" (2026-11-24).
 
+### 042 — Crash recovery: no duplicate PRs after a retry, resume a crashed run  [status: planned]
+
+- **Description:** Make a run recover safely when forge stops part-way through a step. A
+  publisher retry must never force-push or open a second PR when the head branch's PR was
+  already merged or closed, and `forge resume` must pick up a crashed `in-progress` run
+  instead of stranding it.
+- **Outcome:**
+  - Part 1 (head-branch PR in any state): the publisher looks up PRs for the run's head branch
+    in every state before it pushes. An open PR is recorded as today (`created=false`). A merged
+    or closed PR stops the publish with `HEAD_PR_CLOSED`: no force-push and no new PR, and the
+    run ends `failed` with that reason.
+  - Part 2 (resume a crashed run): `./chalkeus forge resume --run <id>` accepts an
+    `in-progress` run that step mode's stale-run rule already counts as crashed. A task left
+    in `publishing` resumes as `awaiting-publish`, which is idempotent. A task left in
+    `attempting` becomes `awaiting-retry` with the same attempt number, so a human approves
+    before any more model spend. A run that is not stale is still refused.
+- **Scope (in):**
+  - Part 1: `publish.py`'s lookup by head in every state; the `HEAD_PR_CLOSED` stop and how
+    `publishTask` records it; Python and fake-GitHub tests;
+  - Part 2: `Resume` accepting a stale `in-progress` run by reusing step mode's stale rule; the
+    mapping from task state (`publishing`, `attempting`) to the paused step; an integration
+    test of a killed publish; troubleshooting docs for a crashed run.
+- **Scope (out):** a workflow engine or durable-execution runtime; automatic retries without a
+  human; adopting a merged PR into the run automatically; duplicate tracking-issue or
+  decision comments, the terminal reconcile's false `STATUS_EDIT` after a push, and the
+  fsync and torn-line hardening (the review's G3, G4 and G5).
+- **Depends on:** 004, 025
+- **Governed by:** C-02, C-04, C-11, C-12
+- **Addresses:** docs/prd.md F8
+- **Notes:** Drafted 2026-11-26 for the owner's review, from the durable-execution review
+  (Relay MSG-2268, thread CHALKEUS-DURABLE-EXECUTION-20261126, after Kiran Prakash's article
+  on durable execution for agents). Findings G2 and G1 at commit 6c05c5d: `publish.py` looks
+  up open PRs only, and `Resume` refuses any run that is not paused. When 037 adds GitLab and
+  Bitbucket Cloud publishers, Part 1's lookup applies to each host.
+
+
+### 043 — Attempt usage that survives every exit, and a dollar cap that works  [status: planned]
+
+- **Description:** Record each attempt's token usage and cost so it survives a timeout, an
+  OOM kill or a cancelled attempt, mark it as complete, partial or unknown (never a false 0),
+  and make the per-attempt dollar cap use declared model prices so `FORGE_SPEND_CAP_USD`
+  means dollars even when the provider reports a cost of 0.
+- **Outcome:**
+  - Part 1 (capture): the worker writes cumulative usage checkpoints as it goes, and the
+    coordinator keeps the last one in the attempt's evidence, so an attempt that hits its
+    deadline, is OOM-killed or is cancelled still shows its usage marked `partial`, never 0.
+  - Part 2 (one usage record): a harness-neutral usage record (input, output, reasoning,
+    cache-read and cache-write tokens; model; provider; cost in USD; where the cost came from;
+    source; completeness) that each harness fills in. OpenCode is the first. A harness that
+    can't report usage records `unknown`. `summary.md`, the PR body, the audit (AU06), the
+    diagnosis and the caps read this record.
+  - Part 3 (prices and the cap): forge reads the model's declared price from the worker's
+    `opencode.json`, shows it in the mode approval, and the watchdog computes cost from tokens
+    times that price, so the cap stops an attempt once usage times price reaches the cap.
+    When no price is known, the attempt still runs with `cap_mode: token-fallback`, capped
+    by `FORGE_TOKEN_CAP` (default 2,000,000), and forge warns that the dollar cap doesn't
+    apply in doctor (Warn), the run log and events (`price_unknown`), the mode approval,
+    `report.json`, `summary.md` and the PR body.
+- **Scope (in):**
+  - the worker's usage checkpoints and the coordinator's capture of the last one, for
+    `deadline`, `no_frame`, OOM and cancelled attempts;
+  - the usage record in `report.json` beside today's `spend` block, and the Go reader for it;
+  - an OpenCode usage reporter counting cache tokens as well, and an `unknown` reporter for
+    harnesses without usage;
+  - declared prices from `opencode.json`, the price-based cap in the watchdog, the
+    token-cap fallback and `price_unknown` warning for unpriced models, a doctor row (Warn)
+    for the model price, and the mode approval;
+  - `summary.md`, PR body, AU06, diagnosis and `deadlineNote` reading the record;
+  - docs: providers, harnesses, troubleshooting's cost-zero entry; tests.
+- **Scope (out):** billing reconciliation with providers; recovering usage of past runs (the
+  documcp attempts that timed out without usage); a per-step or per-tool breakdown inside an
+  attempt (020's backlog); period budgets across runs (009); new harnesses (008); a usage
+  meter outside the worker, such as counting at the model egress proxy.
+- **Depends on:** 002, 014
+- **Governed by:** C-03, C-10
+- **Addresses:** docs/prd.md F7
+- **Notes:** Drafted 2026-11-26 for the owner's review. The documcp attempts that timed out
+  at the worker deadline kept no usage (friction F15, see 032), and every attempt so far
+  ran in `token-fallback` with a cost of 0, so the $1 cap never applied in dollars. Those
+  numbers can't be recovered; this item is forward-looking. Relations: 008's per-harness
+  spend accounting plugs into Part 2's record; 009 and 020 build budgets and usage reports on
+  it and must treat `unknown` as unknown; 030's soft deadline already keeps usage on a
+  graceful deadline stop, and this item covers the exits it can't; 039's subscription logins
+  have no per-token price, so they run on the token cap with the warning. Owner decision
+  2026-11-26/27 (Tosin): an unknown price warns and caps on `FORGE_TOKEN_CAP`; it never
+  fails closed. Worker-reported usage is advisory (C-03): the deadline and a provider-side
+  cap remain the hard bounds.
+
+
+### 044 — Brownfield onboarding audit: find the gaps before the first run, link them as issues, hard-stop on anything unknown  [status: planned]
+
+- **Description:** Give an operator onboarding an existing repository one audit that checks it
+  before any item runs, gathers what Chalkeus already knows how to measure, compares the findings
+  and the repository's open issues with the target's roadmap and goals, and proposes GitHub
+  issues linked to roadmap items with a capital-I `Issue #N`. Any finding that no open issue or
+  roadmap item already covers hard-stops onboarding until the human and Chalkeus have filed the
+  issue and the human has linked it from the roadmap, so no worker ever builds on a problem
+  nobody has written down.
+- **Outcome:** `./chalkeus forge onboard --target <t>` (the name is a placeholder for the spec)
+  is the step in front of the issues-to-roadmap loop. The loop, from the owner's 2026-12-03 post
+  "Loop Engineering: Your Issues and Your Roadmap Are Telling Two Different Stories"
+  (owner-supplied context; no public URL is known here): the roadmap is the authoritative record;
+  the audit finds the gaps; each gap becomes a GitHub issue linked from the roadmap with a
+  capital-I `Issue #N`; the spec-status issues skill (`/speckit.spec-status.issues`, extension
+  0.6.0) keeps the issues and the roadmap in line while workers build; the lessons loop (047) and
+  the outcome report (046), once those items ship, close the loop — 047 by turning repeated
+  failures into proposed process fixes, 046 by showing whether the target is getting closer to
+  done. 044 does not depend on 046 or 047. An unannotated roadmap gives that loop nothing to
+  reconcile, which is why this item writes `Issue #N` from the start.
+  The command first prints one report and changes nothing: no GitHub write, no file in the
+  target, no model call. The report has six sections, each reusing what exists:
+  (1) **preflight:** the checks listed under Scope (in), static first, measured where 036's
+  results exist, each line saying what was read or measured and what was not;
+  (2) **health:** doctor's CI review and the kept `--measure` results (036);
+  (3) **debt:** the bot-PR triage and baseline flags (029);
+  (4) **roadmap:** `spec status` blockers, readiness reasons for every active item, and the
+  GitHub-loop drift report;
+  (5) **issues against the roadmap:** the target's open issues sorted into the six groups of
+  spec-status's issues skill (outside the roadmap, done but open, cites a closed or missing issue,
+  open on a parked item, waiting on a blocker, no issue);
+  (6) **goals:** each end state or goal the owner lists in the target's roadmap or profile that no
+  item names, or whose items are all unverified. Chalkeus does not infer goals.
+  Every finding has a stable id, its evidence (a `path:line`, a run id or a check name), the
+  roadmap item it should link to (or "a new item, written by the owner"), and an issue draft.
+  **Hard stop (fail-closed onboarding).** A finding is *unknown* when no item links it with a
+  capital-I `Issue #N` and no item records that `Issue #N` under Scope (out). Lowercase
+  `issue #N`, a `Tracked in roadmap item NNN` back-pointer, a similar title, or a bare `#N` does
+  not count as coverage. Any unknown finding discovered during onboarding — the audit, `doctor`
+  / `--measure`, or a first run on a brownfield target — stops onboarding and blocks worker runs
+  for that target. A brownfield target that has not yet completed onboard with zero unknown
+  findings is in the same state. The spec-status ready gate is unchanged: it still decides only
+  from `spec status --json` and never reads issues (the `spec` binary never does). While the
+  target is in this state, forge refuses any worker run for that target with `UNKNOWN_FINDING`,
+  even when the item itself would pass the ready gate. After onboard completes with zero unknown
+  findings, the ready gate is the only remaining gate. Mid-build discoveries after a successful
+  onboard are out of this item's scope (open question 11; a later tie to 047).
+  **Clearing the stop.** Clearing is batched, not one planning PR per issue. When onboarding
+  stops on one or more unknown findings, Chalkeus shows the draft issue text for all of them.
+  The owner approves each issue (one approval per issue) and the publisher writes each, per
+  C-03. Then one planning PR, merged by the owner, records all the new `Issue #N` links and
+  any Scope (out) records through `/speckit.roadmap.write`. Onboarding then re-runs from the
+  start and must reach zero unknown findings. Forge never edits the roadmap. A GitHub write
+  and a roadmap edit are never one proposal. After the issues are approved, the exact roadmap
+  edits are printed together for that one planning PR (each a capital-I `Issue #N` in the
+  item's notes, plus any Scope (out) record); the state does not clear until that PR is merged
+  and a full rerun reports zero unknowns. Each issue body ends with the line `Tracked in
+  roadmap item NNN` (spec-status's convention; a suggestion only). A rerun makes no second
+  issue for the same finding, and a following `forge github sync` neither duplicates nor
+  rewrites it.
+  **Acceptance:** against a throwaway brownfield fixture, built to hold one case of each preflight
+  check and not any real project: a test suite that hangs without `--forceExit`; a coverage gate in
+  the test config that the profile's test command doesn't run; a lockfile package whose install
+  script downloads a file; an open question in the roadmap that names an item, and a task phrased
+  as research; a stale `.claude/` ignore and an ADR folder the roadmap extension doesn't look in; red
+  CI on the default branch; bot PRs; a few open issues; a roadmap with one unlinked goal; and two
+  seeded findings that no item links with `Issue #N` and none records under Scope (out):
+  (a) report mode makes zero GitHub writes (the fake GitHub records none) and still produces a
+  complete report on the red repository; if any finding is unknown, it records the fail-closed
+  state and exits with a documented non-zero code; if every finding is already linked or recorded
+  out of scope, it exits 0;
+  (b) each fixture case appears as a finding with evidence, and a check whose source is
+  missing (no cluster, no CI read access) prints one reason line, never a pass;
+  (c) approving one proposal creates exactly one issue whose body ends with `Tracked in roadmap
+  item NNN`, and approving it again creates none;
+  (d) after that, `forge github sync` creates no duplicate, leaves the finding issue's title, body
+  and labels unchanged, and `forge github drift` reports no `duplicate_issue` or `orphan_issue`
+  for it;
+  (e) no draft body contains the sync marker text, a hidden-test name, a secret-like string or a
+  run log (the 035 privacy check and the audit's secret scan run over every draft);
+  (f) with `FORGE_SCM=bitbucket` the report runs, sections that need issues say they are not
+  available yet, and nothing is written;
+  (g) no worker, author or grader image contains the spec-status extension or a GitHub write
+  token;
+  (h) the two seeded unknown findings leave the fixture in the fail-closed state: onboard
+  reports both, and a worker run for an otherwise-ready item is refused with `UNKNOWN_FINDING`
+  (the ready gate, given only the roadmap, would still allow the item); the owner approves each
+  issue (one approval per issue, the publisher writes each), then one planning PR records both
+  `Issue #N` links in the fixture roadmap; a full onboard rerun then reports zero unknown
+  findings and the same worker run is no longer refused for this reason.
+- **Scope (in):**
+  - **report first, no writes:** the report and its drafts ship before any issue is created; the
+    apply step comes second and is off until the operator asks for it;
+  - **hard stop on unknown findings:** the fail-closed onboarding state, the definition of
+    unknown, the `UNKNOWN_FINDING` refusal that blocks worker runs for the target (not a change
+    to the spec-status ready gate), and the clearance path (drafts for every unknown finding
+    shown together; one approval per issue and the publisher writes each; then one planning PR
+    that records every new `Issue #N` and any Scope (out) record; then a full onboard rerun
+    that must reach zero unknowns);
+  - **preflight checks (from the documcp retrospective, lessons so far):**
+    1. *measure the suite per script in the image* (036 `--measure`, which 044 consumes): the time
+       of each test script with and without coverage and `--forceExit`, whether the run exits on
+       its own, peak memory, three runs for tests whose result changes. Until 036 builds it, the
+       audit says "not measured" and never reports a measured baseline;
+    2. *CI parity including the test config's own gates:* the profile's test command against CI's
+       test steps and a red default branch with its first error (both built in 036), plus the
+       thresholds in the test configuration itself (for example jest's `coverageThreshold`),
+       which no check reads today;
+    3. *install and prefetch dry run without an item:* lockfile install scripts (built in 029) and
+       the install in the toolchain image behind the proxy allowlist, which today needs an item
+       (`doctor --item --baseline`);
+    4. *roadmap-wide readiness sweep:* for every active item, the reasons a run would be refused
+       (open questions that name it, missing spec or tasks, research-phrased tasks, allowed
+       paths), in one list; the per-item checks exist;
+    5. *planning prerequisites and runtime pins:* Spec Kit, `uv` and the roadmap and spec-status
+       extensions present and not nested; the ADR folder against the roadmap extension's
+       setting; `.claude/` ignored; `engines`, `@types/node` and CI's version matrix against the
+       toolchain image (the CI-against-toolchain part is built);
+    smaller, same section: the profile's model against the free-model setting, and open
+    `chalkeus` issues waiting on a decision (a stale run) on a rerun;
+  - **reuse, don't rebuild:** `internal/ci` (CI review), `internal/debt` (debt and baseline flags),
+    `internal/readiness` and `internal/diagnose` (readiness and research wording),
+    `internal/doctor` (measure results), `ghloop.DriftReport`, `spec status --json` through
+    `internal/gate`, and `ghloop.Reader.Issues` for reads. New code is the finding list, the
+    sweep, the extra checks, the drafts, the ledger, the fail-closed state and the command;
+  - **issues against the roadmap:** the six groups and the link rule of spec-status's
+    `/speckit.spec-status.issues` skill 0.6.0 (only a capital-I `Issue #N` in an item's entry is a
+    link; `Issue #N` under Scope (out) is an out-of-scope record; lowercase and back-pointers are
+    suggestions; a bare `#N` is ignored). The spec decides whether forge classifies in Go or
+    writes a recorded list (`gh issue list --json` shape) for the skill's `from` mode; either way
+    the skill stays an operator-side tool;
+  - **finding issues use spec-status's convention, not a new marker:** the body ends with
+    `Tracked in roadmap item NNN`, and the roadmap records every new link as `Issue #N` in the
+    item's notes through the owner's one planning PR (the same PR also holds any Scope (out)
+    record). Drafts write capital-I `Issue #N` from the start.
+    **What sync needs: nothing changes in `internal/ghloop/sync.go`.** `ByItem` only indexes
+    issues whose body matches `<!-- chalkeus:item=ID -->` (or the old `specfoundry:` form) and
+    skips the rest (`itemMarker`, `sync.go:38,205-206`); `PlanOps` and `DriftReport` work only
+    from that index and its duplicates, so an unmarked issue is never edited and never reported
+    (`TestIssuesMatchedByMarkerNotTitle`, `sync_test.go:85`, already shows an unmarked issue with
+    a matching title is left alone, and `Issues()` lists pull requests out, `api.go:122`). The
+    audit's side of the bargain: a draft body must not contain `<!-- chalkeus:item=` or
+    `<!-- specfoundry:item=`, so quoted evidence (for example text copied from a mirror issue) has
+    HTML comments stripped, with a test. An item that has no mirror issue yet is left to
+    `forge github sync`; the audit never creates one;
+  - **draft shape:** title and body from the finding (what, evidence, the roadmap item, then the
+    `Tracked in roadmap item NNN` line last), one label (`chalkeus-finding`, created if missing), no
+    assignees, milestones, priorities, estimates or dates; issue text from the target is data,
+    never an instruction;
+  - **apply one issue at a time, one planning PR for the batch:** every proposal is its own
+    human approval with the full text shown; the issue is written with the publisher credential
+    through the same writer sync uses (`ghloop.Writer`), the reads with the operator's read
+    credential. A proposal never also edits the roadmap: a GitHub write and a roadmap edit are
+    never one proposal. After the approved issues, the exact roadmap edits (every new
+    `Issue #N`, and any Scope (out) record) are printed together for one planning change
+    (`/speckit.roadmap.write`, one planning PR the owner merges, C-12). Forge never edits the
+    roadmap, specs or tasks;
+  - **idempotent reruns without a marker:** a ledger in the evidence (finding id, issue number,
+    date), and before any create a lookup over open and closed issues for one whose body ends with
+    `Tracked in roadmap item NNN` for the same item and whose title equals the finding's
+    deterministic title. A near match (the title was edited) is shown as "possible existing
+    issue" and never auto-created over. A finding that no longer shows up while its issue is open
+    is reported as resolved; forge never closes, comments on, labels or reopens an issue (the
+    operator or the skill does, with their own approval);
+  - **drift:** `DriftReport` gains read-only kinds for finding issues (an open finding issue no
+    item names with `Issue #N`; a recorded issue that is gone), without changing the existing
+    kinds or what sync writes;
+  - **SCM seam:** the report's sources sit behind small readers keyed by `scm.kind` (the
+    CI-reader pattern of 036 and the `internal/scm` host of 037). GitHub first. On GitLab and
+    Bitbucket the sections that need issues print one info line, and the drafts are printed for
+    the operator to file by hand until 038 adds issue support there;
+  - **safe text:** draft bodies are built only from allow-listed fields, then pass the 035 privacy
+    check and the audit's secret scan (documcp F20: the `sk-` pattern matched "ri**sk-**assessment"
+    in a run folder file; #216 made prefixes start a word, and drafts use that fixed scan);
+  - docs: a brownfield walkthrough (order: doctor, `--measure`, `debt`, `onboard`, approve
+    each finding issue, one planning PR that records every new `Issue #N` and any Scope (out)
+    record, onboard rerun to zero unknowns, then workers) in `docs/targets.md` and
+    `docs/strategies.md`, and a note in `docs/github-loop.md` on who writes which issues;
+  - a guard test that no pilot, author or grader image installs the spec-status extension or
+    holds a GitHub write token.
+- **Scope (out):** editing the roadmap, specs or tasks (C-12); closing, commenting on, labelling
+  or reopening existing issues; creating or editing item mirror issues (sync's); the skill's
+  `track` mode on a repository where sync runs; inferring priority, order, estimates or dates
+  from issue labels or age; marking an item implemented or verified because of an issue; GitLab
+  and Bitbucket issue reads and writes (038); writing or showing hidden-test content (C-14);
+  changing or re-running the target's CI; judging model behaviour (C-16); provider allowance and
+  usage checks, quota diagnosis (043, 039); building 036's `--measure` (it stays 036's);
+  giving any worker, author or grader session a write credential; teaching the spec-status ready
+  gate to read issues or audit findings; hard-stopping a target for a mid-build discovery after
+  onboard has completed with zero unknowns (open question 11; a later tie to 047).
+- **Depends on:** 004, 029, 036
+- **Governed by:** C-01, C-03, C-04, C-12, C-14
+- **Addresses:** docs/prd.md F3, F9, F11
+- **Notes:** Added by the owner's request (2026-12-02), after spec-status 0.6.0 added the issues
+  skill, and revised 2026-12-03 after the owner's "Loop Engineering" post and the hard-stop
+  direction (t131u, t132u): brownfield repositories arrive with many open issues, and the owner
+  wants the audit to create issues that link to the roadmap, as that skill does, to find a
+  target's problems before the first run, and to hard-stop when a finding is not already known.
+  **How it relates:** 036 supplies the measurements and the CI review and stays a doctor feature
+  (044 only consumes `--measure`); 029 supplies the debt report and its triage never creates
+  issues itself; 004's sync stays the only writer of item mirror issues, and finding issues carry
+  no sync marker, so sync and drift ignore them; 033 supplies the "unknown work goes back to
+  planning" route and the research wording; 035 and 040 set the bar for what may appear in text
+  (no hidden-test names or output in evidence, issue bodies or logs); 037 gives the host seam and
+  038 the GitLab and Bitbucket issue support that 044 waits for on those hosts (044 does not
+  depend on them); 042 (crash recovery) covers the stale-run case that a rerun of the audit would
+  list; 046 and 047, once they ship, close the loop after the issues skill, and 044 does not
+  depend on them. The ready gate stays a pure function of `spec status --json`; `UNKNOWN_FINDING`
+  is a forge refusal in front of it. **Worked example, in progress:** documcp's onboarding
+  (lessons so far, not an acceptance target). Of 26 entries in its friction log and US2 runs, 12
+  were catchable before the first attempt (7 by reading files or the profile, 5 by measuring),
+  and 12 were Chalkeus's own defects or docs gaps; the other two (a provider quota and an
+  unexplained earlier-slice failure) were not catchable from the repository. The counts, the
+  evidence and the checks that would have caught each are in `documcp-preflight-retro.md` (an
+  operator draft, not in the repository); the sources are
+  `specs/026-slice-runs/evidence/documcp-onboarding.md`, and the 029, 033 and 036 notes. **Link
+  convention (resolved 2026-12-03):** drafts write capital-I `Issue #N` from the start. A
+  one-time rewrite of Chalkeus's own lowercase links (`issue #25`, `#142`, `#143`, `#144` and
+  similar) is a separate approved planning proposal, not bundled with adding this item, and is
+  not this item's work. **For Tosin to decide, upstream ask to spec-status:** let the issues
+  skill ignore issues carrying a given label, so `chalkeus` tracking issues, item mirror issues
+  and `chalkeus-finding` issues do not flood "outside the roadmap" on a repository where
+  Chalkeus runs (with no marker on finding issues, a label is the only handle; the skill reads
+  labels already). Nothing is filed until he decides. The earlier idea of asking for a lowercase
+  or configurable link form is not needed for Chalkeus's own roadmap.
+
+
+### 045 — Rework from review: one approved, isolated attempt that answers the owner's review of a draft PR  [status: planned]
+
+- **Description:** Let the owner answer a review of a published draft PR with one more governed
+  attempt, instead of a retry from scratch or hand edits to the PR branch. The owner writes the
+  instruction, approves it on GitHub or in the terminal, and Chalkeus builds on the PR's own head
+  in the usual isolated worker, grades it with the same checks and hidden tests, and lets the
+  publisher add the result to the same draft PR. The owner still merges.
+- **Outcome:** with approvals on, the bot's note on the run's tracking issue says the draft PR is
+  open and how to ask for a rework. An allowed approver replies with a comment whose first line is
+  exactly `/rework` and whose following lines are the instruction (at most 4,000 characters). In the
+  terminal the same is `./chalkeus forge rework --run <id> --message-file <path>`. Then:
+  (1) forge records the approval (approver, comment id, channel) and checks that the PR is still an
+  open draft and its head is still the commit the grader passed (otherwise it stops with
+  `PR_NOT_OPEN` or `HEAD_MOVED`, and nothing runs);
+  (2) one worker attempt runs in its own namespace, as any attempt does, from a clone at that head,
+  with the item's spec and tasks, the allowed paths and the owner's instruction in a labelled
+  section; no other text from the PR or its review threads reaches the worker;
+  (3) the result is graded G1 to G5 on the whole tree, with the item's hidden tests staged again from
+  the companion commit the run recorded, and with G2 applied to the whole PR's diff against the
+  original base, not only the rework's delta;
+  (4) on a pass, the publisher adds exactly one commit to the same head branch (fast-forward only,
+  never a force-push), with the trailers `Chalkeus-Run: <id>` and `Chalkeus-Rework: <k>`; the PR
+  stays one draft PR; the run returns to `awaiting-merge`;
+  (5) on a fail, nothing is pushed, the PR keeps its head, the owner sees the diagnosis (033), and may
+  send another `/rework` until the limit;
+  (6) the merge check (reconcile) proposes `verified` only when the merged tree matches the latest
+  passing attempt's graded tree (the existing `TREE_MISMATCH` rule), so merging an older head after a
+  rework fails closed.
+  **Acceptance:** with the fake GitHub, on a fixture run whose task-A draft PR is open:
+  (a) an approved `/rework` produces one worker attempt, one passing grade, and exactly one new
+  commit whose parent is the previous head, with no force-push recorded and the PR still a single
+  draft; (b) `/rework` from a non-approver, from the publisher identity, from an App, an edited
+  comment, or one posted before the bot's note, is refused with a reason in `approvals.jsonl`, and
+  nothing runs; (c) text that contains a hidden-test file path or test name the run knows is refused
+  as `HIDDEN_TEST_QUOTED`, and text that trips the audit's secret scan is refused; (d) a third rework
+  with a limit of two is refused as `REWORK_LIMIT`, with the options named (merge, close, or a new
+  run); (e) a rework that fails G5 pushes nothing and leaves the head unchanged; (f) a commit pushed
+  to the PR branch by anyone else makes the next rework stop as `HEAD_MOVED`; (g) after a passing
+  rework, merging the PR proposes `verified` on the matching tree, and merging the pre-rework head
+  gives `TREE_MISMATCH`; (h) the worker's prompt, compared with a golden file, holds the owner's
+  instruction and no other review text; (i) the run passes the audit, and the audit fails a run that
+  has a rework commit without a recorded approval or without a passing grade.
+- **Scope (in):**
+  - **trigger and approval, mirroring `/approve`** (`internal/ghloop/approve.go`): first line exactly
+    `/rework`; posted after the bot's note and never edited; author in `FORGE_APPROVERS` with write,
+    maintain or admin; not made with the publisher credential or any GitHub App; fail closed on any
+    GitHub error; every candidate logged with its reason. The `/rework` comment is the approval of
+    that rework and of its exact text (open question 3). `/withdraw rework` cancels it until the run
+    resumes;
+  - **terminal path:** `forge rework`, classed Ask in `internal/cli/command_audit.go` and covered by
+    the harness rules, so an agent session shows the owner the full instruction and the owner approves,
+    as with `forge approve`. An agent never writes the instruction on its own;
+  - **inputs the worker gets:** the clone at the PR head, the same spec, tasks, allowed paths and
+    allowance as the original attempt, the owner's instruction, and the previous attempts' diagnosis
+    only when the owner asks for it (open question 6). Review threads, bot reviews and PR comments by
+    anyone else are never read (the `lethal trifecta` rule in docs/approach.md: untrusted text);
+  - **bounds:** `FORGE_REWORK_LIMIT` (default 2 per PR, open question 4), shown in the mode approval;
+    each rework attempt keeps the mode's per-attempt spend cap, token cap and deadline; reworks count
+    in the run's spend; no automatic rework;
+  - **grading:** the original G1 to G5, with the three changes above (base for G1 is the PR head, hidden
+    tests re-staged from the recorded companion commit, G2 over the whole PR diff). The hidden tests
+    stay out of the worker's reach (C-14), and 041's `HIDDEN_TESTS_UNVERIFIED` rule applies as it does
+    to the original run;
+  - **publishing:** the publisher Job stays the only SCM writer (C-03). It gains one mode, "add the
+    graded commit to the head branch": it fetches the bundle, checks the remote head equals the
+    recorded head, and pushes fast-forward only. No new credential scope is needed. It adds no
+    comment of its own: the result goes on the tracking issue through the post the loop already makes;
+  - **run state:** from `paused(awaiting-merge)` a recorded rework approval resumes to a rework
+    attempt, then back to `paused(awaiting-merge)`. The latest passing attempt becomes the one
+    reconcile compares with the merged tree. Events: `rework_requested`, `rework_attempt`,
+    `rework_published`, `rework_refused(<reason>)`;
+  - **evidence and audit:** attempt folders keep their shape (`attempts/<task>-<n>`, with
+    `kind: rework`); the instruction text is stored in the run folder, and a test scans it for the run's known hidden-test names (the check roadmap 035, still planned, would apply to all evidence); the audit's approval-channel checks (AU09, AU10) cover reworks; one new check, or an
+    extension of an existing one, covers "every pushed rework commit has an approval and a passing
+    grade" (open question 8);
+  - **docs:** `docs/github-loop.md` (the comment, who counts, what the bot says), `docs/operator-guide.md`
+    (when to rework, when to retry, when to go back to planning), `docs/strategies.md` (a rework is for
+    small, known changes; unknown work still goes back to planning, 033).
+- **Scope (out):** automatic rework from a reviewer bot or from anyone's comments but an approver's
+  `/rework`; forge reading review threads; auto-merge or marking the PR ready (C-04); rework on a merged
+  or closed PR (042's `HEAD_PR_CLOSED` covers the publisher side; start a new run); force-pushing or
+  rewriting the PR branch; editing the roadmap, specs or tasks (C-12); changing hidden tests or the
+  allowed paths from a rework; repairing a human's own commits on the branch; rework of the status-change
+  PR; GitLab and Bitbucket comment parsing (038 brings the loop there; the terminal path works on every
+  host through 037's publisher).
+- **Depends on:** 004, 014
+- **Governed by:** C-03, C-04, C-11, C-12, C-14
+- **Addresses:** docs/prd.md F8, F9
+- **Notes:** Added by the owner's choice (2026-12-03) from the landscape gap list. Evidence: every
+  comparable product takes review comments back into the agent (Kiro `/kiro all`, Devin `/devin`,
+  Copilot `@copilot` on a PR, Claude Code `@claude`; see `software-factory-landscape.md` §5); and
+  documcp already needed it: PR #217 (run `20261125T223435Z`, slice US1) merged with a second commit,
+  `d9ed17d` by Tosin, after the worker's `4d5378c`, because CI found a coverage gap (strategies.md
+  §11, last row). That fix happened outside every Chalkeus guarantee: no isolation, no grading, no
+  evidence. 045 gives that step a governed path. Relates to 042 (a rework must not run on a PR whose
+  head PR was merged or closed; 042's publisher lookup is reused), 043 (rework attempts report usage
+  like any attempt), 033 (a failed rework is diagnosed), 040 (one active run per item; the rework
+  runs inside the existing run), 041 (G5 is only as good as its tests), 046 (rework counts are an
+  outcome metric: how often the first pass was not enough) and 047 (repeated rework reasons are
+  lessons). Does not depend on any of them.
+
+
+### 046 — Outcome report: cost per verified item, attempts to first pass, time to verified  [status: planned]
+
+- **Description:** Turn the evidence Chalkeus already keeps for every run into one read-only report on
+  what the factory delivered and what it cost: per item, then per target. It answers "how many attempts,
+  how much spend, and how long, before this item was verified, and how much of that was waiting for a
+  human?" without a collector, a dashboard or a model.
+- **Outcome:** `./chalkeus forge report [--target <t>] [--item NNN] [--since <date>] [--from <dir>…]
+  [--json]` reads the run folders it can see (the operator's evidence root by default, more folders
+  with `--from`), prints which runs it read and which it could not, and then, for each item (a slice
+  is its own line):
+  (1) **result:** verified, published and waiting for a merge, stopped back to planning, failed, or
+  still open, and the number of runs it took;
+  (2) **attempts to first pass:** attempts until the first grading pass, counting every run of the item;
+  an item that never passed shows the count so far, marked `not passed`;
+  (3) **spend:** tokens, always; dollars only for attempts whose cost the provider reported or whose
+  price was declared, with a note such as "dollars known for 2 of 5 attempts". A cap that fell back to
+  tokens is shown as `tokens only`, never as `$0`;
+  (4) **time to verified:** from the item's first run start to the status change applied, split into
+  **active time** (forge working) and **human wait** (mode approval, retry approvals, waiting for the
+  merge, waiting for the status-change merge), taken from the run's own pause and resume events;
+  (5) **where it failed:** grading checks that failed (G1 to G5) and each diagnosis's recommendation
+  (retry, raise the budget, back to planning, 033) per attempt;
+  and, per target: items verified out of items run, **first-pass rate** (items whose first attempt
+  passed), mean and median attempts to first pass, total spend on verified items **and, separately,
+  spend on items not yet verified** (so abandoned work is not hidden), and the share of elapsed time
+  spent waiting for a human. The report lists only counts, ids, reasons and times: no file names from a
+  diff, no log lines, no hidden-test names or output.
+  **Acceptance:** (a) on the committed fixture run `specs/026-slice-runs/evidence/20261123T042536Z`
+  (read by me from `events.jsonl` and `run.json`): task A shows 2 attempts to first pass (G5 failed,
+  then passed), task B 1; 101,298 tokens in all (67,582 + 16,021 + 17,695); dollars `tokens only`
+  (`cap_mode: token-fallback`, cost 0.0); A verified 1,069 s after the run started (04:25:36 to
+  04:43:25), of which 626 s were human waits (62 s mode, 76 s retry, 137 s and 351 s merge) and 443 s
+  forge time; B published with an open draft PR, not verified; the run's audit is 11/11;
+  (b) the report's elapsed-without-waiting figure for that run is 443 s for A, where today's
+  `summary.md` prints "1312 s total, 1312 s excluding the human merge wait" (see the defect under Scope
+  (in)); (c) a run folder from before a field existed (no `spend`, no diagnosis) gives a line with
+  `unknown`, never a zero and never a crash; (d) two runs of one item (a failed run, then a passing one)
+  give one item line with 2 runs, summed attempts and spend, and first-pass false; (e) a folder passed
+  with `--from` that is not a run folder is named in the "could not read" list; (f) the same input twice
+  gives byte-identical `--json`; (g) a run's hidden-test file name planted in a fixture's evidence never
+  appears in the report (a test scans the output for the run's known hidden-test names; roadmap 035, still planned, would add the same check for all evidence); (h) the command makes no network
+  call, no GitHub call and no cluster call, and writes nothing unless `--out` is given.
+- **Scope (in):**
+  - **reading, never writing:** run folders (`run.json`, `events.jsonl`, `attempts/*/diagnosis.json`,
+    `grade.json`'s check results). The command is classed Free in `internal/cli/command_audit.go`;
+  - **time from the run's own events:** active and waiting time are computed from `run_paused` and
+    `run_resumed` pairs and their `at` stamps. Today `summary.md`'s "excluding the human merge wait" depends
+    on a `merge_wait_seconds` event that only the terminal reconcile path emits (`internal/pipeline/pipeline.go`
+    line 769; read at `internal/evidence/evidence.go:389`); a run that merged through GitHub approvals has
+    none, so its summary says the total and the "excluding" figure are equal (the fixture run above:
+    1312 s and 1312 s). 046 fixes that line in the summary too, by using the same pause and resume
+    computation, with a test on that committed run;
+  - **spend honesty:** dollars appear only where a cost was reported or a price declared; once 043's usage
+    record exists, the report reads its `source` and `completeness` fields, and an attempt marked partial or
+    unknown is shown that way. Until then it reads `spend` as kept (`tokens`, `cost_usd`, `cap_mode`);
+  - **items across runs:** an item's runs are joined on target repository, item id and slice, from the
+    `item` and `slice` fields of `run.json` (014, 026); fixture runs are their own group;
+  - **a portable result:** `--json` prints the same data; `--out <file>` writes it, so an operator who runs
+    on one machine (documcp's runs live on the Mac) can hand the file to a session on another. The file
+    carries no evidence content; the report never uploads it anywhere;
+  - **rework and retries as measures:** retries approved, `replan` stops and (once 045 exists) reworks
+    per item appear as counts, since "how often was the first pass not enough" is the point;
+  - docs: how to read the report and what each number does not mean (`docs/operator-guide.md` section 10,
+    `docs/strategies.md`).
+- **Scope (out):** a dashboard or any hosted view; exporting to a collector (007); posting the report on
+  GitHub (the operator may paste it); budgets or limits from the report (009); judging whether the
+  delivered code is good (C-16); comparing models or setting a "right" number; reading evidence outside the
+  folders given; changing what a run records (043 owns usage; the only evidence change here is none);
+  cost in dollars estimated from tokens without a declared price.
+- **Depends on:** 002, 014
+- **Governed by:** C-01, C-10, C-14, C-16
+- **Addresses:** docs/prd.md F9, section 10 (success metrics)
+- **Notes:** Added by the owner's choice (2026-12-03) from the landscape gap list. Factory.ai and AWS both
+  say tokens are the wrong unit: Factory publishes cost per merged PR, cycle time and autonomy ratio as its
+  measures; AWS asks "merged, working changes per dollar" (see `software-factory-landscape.md` §2, §3;
+  vendor pages, self-reported). Chalkeus already keeps almost everything needed (run.json spend per
+  attempt, events with timestamps, 033's diagnosis, the audit) but nothing joins runs of one item or says
+  how long a human held the run up. documcp is the live example: item 001's US2 slice took four runs (`20261126T040031Z`, `T160519Z`, `T171855Z`, `T195445Z`; documcp issues #219, #220, #222, #223), two with real attempts of about 285,000 and 234,000 tokens and two with 0 tokens, all at `$0.0`. Nothing shows in one place what the slice cost or how long it waited on the owner, and those evidence folders live on the Mac only, which is why my own review could not verify the cause of the 0-token runs. 046's `--out` is meant to close that. Relates to 043 (the cost fields; its
+  usage record makes 046's dollars real), 007 (the same counters later, as metrics), 009 (a budget needs
+  these numbers), 036 (typical times for 040's progress line come from kept evidence), 040, 045 (rework
+  counts) and 047 (the lessons loop reads this data). Does not depend on any of them.
+
+
+### 047 — Lessons loop: repeated failures become proposed doc, config and planning changes that a human approves  [status: planned]
+
+- **Description:** Today the loop from "this failed on documcp" to "the docs and the planning rules
+  changed" is run by hand: someone reads a friction log and evidence, writes `docs/strategies.md`, and
+  proposes roadmap items (that is how the ten strategies and items 029, 030, 033, 036, 040 and 041
+  came about). 047 makes the first half mechanical and leaves the second half with the human: forge
+  finds what keeps happening across runs, says where the fix would go, and keeps a record of what the
+  owner decided about each finding. Nothing is edited by forge.
+- **Outcome:** `./chalkeus forge lessons [--target <t>] [--since <date>] [--from <dir>…] [--json]`
+  reads the same run folders as 046 and prints **candidate lessons**. A candidate is a pattern seen in
+  at least N runs of one target (default N=2; N=1 is shown only as an "observation"), found by fixed
+  rules over data the runs already keep: 033's diagnosis signals (`failed_checks`, `outside_paths`,
+  `manifest_outside_paths`, `egress_refused`, `install_error`, `oom_killed`, `repeated_deadline`,
+  `allowance`, `unknown_reason`), failing grading checks, retries declined or replans, stops by a spend,
+  token or deadline cap, and (once 043 and 045 exist) usage gaps and reworks. Each candidate has:
+  a stable id (a hash of rule and subject), the pattern in one sentence, the evidence (run ids, attempt
+  numbers, counts, no file contents), a **proposed destination** from a fixed list (this target's
+  planning: spec or tasks; the target's configuration: allowed paths, egress hosts, budgets, toolchain;
+  the docs: `docs/strategies.md`, `docs/targets.md`, `docs/troubleshooting.md`; the roadmap: a new item;
+  the constitution: only when a pattern touches a rule), and a **suggested action** taken from the
+  existing 033 wording catalogue, so forge says nothing a person hasn't already approved as text.
+  The owner then records a decision: `forge lessons decide <id> accepted|declined|deferred [--note …]`
+  (classed Ask, as `forge approve` is). The record is a local ledger; a candidate decided "declined" is
+  not shown again unless its count grows by N more runs; "deferred" shows with its age.
+  **Acceptance:** (a) on the committed 033 test data (`internal/diagnose/testdata/documcp-001-oom`,
+  `documcp-001-1`, `fixture-A-1`) with the runs copied three times under three run ids, the report
+  prints the OOM pattern once, with three evidence entries, destination "target configuration: worker
+  memory", and the existing 033 action wording; (b) the same pattern seen once is printed as an
+  observation, not a lesson; (c) two runs with an egress refusal for the same host give one lesson naming
+  the host and the destination "target configuration: egress hosts, a human edit", never an
+  automatic allow; (d) two runs of different targets with the same pattern give one lesson per target
+  and a "seen on N targets" note; (e) the output holds ids, counts, reasons and times only: no diff
+  lines, log lines, hidden-test names, tokens or file contents, checked by a test that scans the report for the run's known hidden-test names (the check roadmap 035, still planned, would add for all evidence); (f) the same input gives byte-identical `--json`; (g) `forge lessons decide … declined` is
+  refused without an approval (harness or tty) and writes only the ledger; (h) the command makes no
+  network call and no model call and writes no file in the repository, the target or the roadmap;
+  (i) a test lists every file path the command can write and finds only the ledger.
+- **Scope (in):**
+  - **reading**, through the reader 046 adds (one shared "read run folders" function; if 047 lands
+    first, it carries the reader and 046 reuses it);
+  - **a fixed rule table** in code with a test per rule: signal or check, threshold, destination, action
+    text. A new rule is a code change reviewed like any other. No model, no free-text mining: forge does
+    not read prose such as the friction log, so a lesson exists only for what evidence records (see
+    Unverified for how much of documcp's failures that is);
+  - **the ledger:** `lessons.jsonl` next to the operator's run folders (git-ignored), one line per
+    decision (id, decision, approver channel, note, time). It is evidence, not policy: it changes no gate,
+    no grade and no budget;
+  - **destinations are labels only.** Forge prints "put this in planning" or "edit `docs/strategies.md`
+    §4" and does not open an issue, branch or PR. Making the change is a human or an operator-side agent
+    session (C-12: humans plan; C-03: the publisher is the only SCM writer);
+  - **an operator-side skill (optional, open question 3)** that reads the report and drafts the doc or
+    planning diff as a local patch for the owner to review and commit through the normal planning PR. It
+    never calls forge's approval commands and never decides a lesson;
+  - **status line:** `forge status` and the tracking issue's closing note may show "N candidate lessons
+    for this target" (a count, no text), so the report is found;
+  - docs: `docs/strategies.md` §1 to 2 point at the report; `docs/operator-guide.md` section 10.
+- **Scope (out):** forge editing any file of the repository, a target or the constitution (C-12); opening
+  issues, PRs or amendments; adding egress hosts, allowed paths or budgets by itself; reading
+  friction-log prose with a model (an open question, not in this item); cross-user or cross-organisation
+  sharing of lessons (an operator may share the JSON); changing what runs record (043 and 045 own their
+  fields); ranking lessons by money; learning that changes grading (C-16: deterministic, human-owned);
+  a constitution amendment process (the existing `/speckit-constitution` path).
+- **Depends on:** 033, 036
+- **Governed by:** C-12, C-14, C-16, C-03
+- **Addresses:** docs/prd.md F9
+- **Notes:** Added by the owner's choice (2026-12-03) from the landscape gap list. Evidence that the loop
+  matters and is manual: documcp's first slice produced the whole of `docs/strategies.md` (ten strategies and a case study) and several roadmap items (029, 030, 033, 036, 040, 041) from one friction log and a handful of runs (strategies.md §11; roadmap). The notes of 029, 030, 033, 036, 040 and 041 each name documcp as the origin, and 033's says the per-folder leak scan "is the first manual run of this loop". That worked because the owner and agents sat in the same
+  chat; nothing makes the same pass happen for the next target. Factory.ai claims a "self-improving" loop and Kiro learns from PR comments (`software-factory-landscape.md` §3, §5; vendor claims, unverified in practice); Chalkeus's version keeps the human in it and keeps the data
+  deterministic. Relates to 046 (the shared reader and the counts), 033 (signals and wording),
+  043 (usage gaps become lessons such as "quota refused, allowance unknown"), 045 (repeated rework
+  reasons), 036 (`doctor --measure` is the lesson for a known environment need), 042 (a crash pattern),
+  044 (the audit's findings are another candidate source) and 035 (hidden-test output in evidence, planned). Depends on none of the
+  drafts.
+
 ## Open Questions
 
 - Q1 — Final project name and repo location (new repo vs. inside the spec-status
@@ -3025,4 +3623,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.45.3 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-11-28
+**Version**: 1.46.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-03
