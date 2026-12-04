@@ -1,7 +1,17 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.45.3 → 1.46.0 (this revision)
+Version change: 1.46.0 → 1.46.1 (this revision)
+Bump rationale: PATCH — a fix recorded under verified item 004; no new item or open question.
+Changes this revision (owner go-ahead 2026-12-04, Tosin Akinosho):
+  - 004 gains a sync fix from animspec-tv (issue #264): an item the roadmap abandons or
+    supersedes keeps its issue in step (status label, body with a "no longer on the roadmap"
+    note) instead of freezing at its last active state; sync still creates no issue for it and
+    never closes one; drift reports `historical_item_open` while it is open.
+Specs affected: 004 (scope wording)
+Open questions added/resolved: none
+
+Prior: Version change: 1.45.3 → 1.46.0
 Bump rationale: MINOR — six new planned items, 042–047. No existing item changed.
 Changes this revision (owner go-ahead 2026-12-03, Tosin Akinosho):
   - 042 (new, planned): crash recovery. No duplicate PRs after a retry, and resume a crashed run.
@@ -1320,6 +1330,11 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   `withdrawn` and `not_an_approver` are covered in CI rather than live (one maintainer account).
   SC-007 (App setup under 30 minutes) was not timed; the owner accepted that. Delivered with 016:
   approval replies on GitHub (FR-019) and the walk-away watcher (issue #25).
+  - **sync fix from animspec-tv (2026-12-04, Issue #264):** an abandoned or superseded item's
+    existing issue had its status label and body frozen at the last active state (animspec-tv
+    024 stayed `status:planned` after roadmap 1.1.0 abandoned it), because the desired state
+    skipped inactive items. They are now kept in step (label, body with a "no longer on the
+    roadmap" note), never created and never closed; drift reports `historical_item_open`.
 - **Spec dir:** specs/004-github-loop/
 
 ### 005 — M4 OpenShift and remote clusters (laptop mode)  [status: planned]
@@ -3623,4 +3638,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.46.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-03
+**Version**: 1.46.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-04

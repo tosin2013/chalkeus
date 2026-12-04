@@ -519,11 +519,14 @@ These entries apply only with `FORGE_GITHUB_ISSUES=on` or `FORGE_GITHUB_APPROVAL
   - `label_mismatch`: a status label was changed by hand;
   - `open_but_verified` / `closed_but_not_verified`: an issue was closed or reopened by hand;
   - `pr_without_closes`: a task PR lost its `Closes #N`;
+  - `historical_item_open`: an item the roadmap abandoned or superseded still has an open
+    issue (sync keeps its label and body current, and leaves closing to you);
   - `orphan_issue` / `duplicate_issue`: issues for items no longer in the roadmap, or two
     issues for one item.
 - **Fix:** run `./chalkeus forge github sync`. It recreates missing issues and restores labels and
-  bodies. It never closes, reopens or deletes. Fix the rest on GitHub by hand: close an orphan
-  or duplicate, or reopen an issue whose item isn't verified.
+  bodies, including those of abandoned or superseded items. It never closes, reopens or deletes.
+  Fix the rest on GitHub by hand: close an orphan, a duplicate or a historical item's issue, or
+  reopen an issue whose item isn't verified.
 - **Confirm:** `./chalkeus forge github drift` exits 0.
 - **Source:** `internal/ghloop/sync.go`.
 

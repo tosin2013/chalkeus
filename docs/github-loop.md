@@ -17,7 +17,9 @@ whenever it drifts.
 
 - **One issue per roadmap item.** Its body shows the item's description, outcome and task
   checklist, and it carries exactly one `status:<status>` label. The pilot creates and updates
-  these issues; it never deletes, closes or reopens them.
+  these issues; it never deletes, closes or reopens them. When the roadmap abandons or
+  supersedes an item, its issue gets the new status label and a note saying so, and the drift
+  report lists it until you close it.
 - **Linked PRs.** Each task PR ends with `Closes #<issue>`, so merging it closes the item's
   issue.
 - **A drift report.** It lists anything on GitHub that disagrees with the roadmap.
