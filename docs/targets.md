@@ -163,7 +163,7 @@ pipx install uv
 S="uvx --from git+https://github.com/github/spec-kit.git@v1.4.3 specify"
 $S init --here --integration claude --script sh --ignore-agent-tools --force --non-interactive
 $S extension add roadmap --from https://github.com/srobroek/speckit-roadmap/archive/refs/tags/v0.1.1.zip
-$S extension add spec-status --from https://github.com/tosin2013/spec-status/releases/download/v0.4.0/spec-status-extension_0.4.0.zip
+$S extension add spec-status --from https://github.com/tosin2013/spec-status/releases/download/v0.6.1/spec-status-extension_0.6.1.zip
 ```
 
 - `--integration` names your coding agent (it was `--ai` before Spec Kit 1.4). Both extensions

@@ -19,9 +19,9 @@
       "installed_at": "2026-11-13T01:30:50.523823+00:00"
     },
     "spec-status": {
-      "version": "0.6.0",
+      "version": "0.6.1",
       "source": "local",
-      "manifest_hash": "sha256:bf92a663c6a87a39eb25aa96e5c8c967a707c1208faccfe0ade314e73403675c",
+      "manifest_hash": "sha256:2ca9c22cb8bfdfe9379f1446565c565dfd749161bf22f30860eabe7f60d78d3d",
       "enabled": true,
       "priority": 10,
       "registered_commands": {
@@ -36,7 +36,7 @@
         ]
       },
       "registered_skills": [],
-      "installed_at": "2026-12-04T03:00:00.456380+00:00"
+      "installed_at": "2026-12-04T16:48:11.120553+00:00"
     }
   }
 }
