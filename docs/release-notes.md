@@ -1,5 +1,21 @@
 # Release notes
 
+## spec-status 0.6.1
+
+- **The gate's spec-status is now 0.6.1** (was 0.4.1). It reads a `Description`, `Outcome` or
+  `Scope (in)` written as a nested bullet list, which 0.4.1 returned empty. Mirror issues from
+  `forge github sync` now show those Outcomes instead of `-`.
+- No change to flags, exit codes or the JSON schema (1.0). One new warning,
+  `SS_FIELD_CONTENT_UNREAD`, reports other content nested under those fields; a warning never
+  refuses a run (the gate refuses only on errors).
+- Since 0.5.0, a path component with `:`, a reserved Windows device name, a trailing dot or space,
+  or an 8.3 short name is reported unsafe (`SS_PATH_UNSAFE`) and not read, on every platform.
+
+To do:
+- **Install spec-status 0.6.1** on your host (operator guide section 4): `doctor` warns while the
+  host copy isn't the pinned release.
+- **Pull `main`** after the image build's lock update merges, then run `./chalkeus forge up`.
+
 ## Scoring the test author (041, fourth part)
 
 - `./chalkeus forge author eval --target <t> [--case <c>]` (owner-run) drafts each case in the
@@ -84,7 +100,7 @@ New:
 - **Per-architecture pins:** `pilot/pins.env` pins each upstream download once per architecture
   (`_AMD64` / `_ARM64` keys). The old single-architecture keys are removed; a build with a missing
   pin fails naming it.
-- **spec-status 0.4.1**, the first release with builds for every host Chalkeus supports.
+- **spec-status, release 0.4.1**, the first release with builds for every host Chalkeus supports.
 - **Doctor's host area:** `host`, `container runtime` and `spec-status` rows first, and after
   `up` the `node platform`, `image platforms` and `network token` rows. `up` refuses an
   unsupported host or a stopped Docker before installing anything.
@@ -100,7 +116,7 @@ New:
 To do:
 - **Pull `main`**, then run `./chalkeus forge up`: the lock's new image digests replace the old
   amd64-only ones.
-- **Install spec-status 0.4.1** if your host has an older copy: the gate runs it, and `doctor`
+- **Install the pinned spec-status** (then release 0.4.1) if your host has an older copy: the gate runs it, and `doctor`
   warns when it isn't the pinned release (operator guide section 4).
 - **If you build images yourself or mirror them:** use the per-architecture keys in
   `pilot/pins.env`, and copy whole indexes, not one platform.
