@@ -46,8 +46,11 @@ func snap(t *testing.T) func() (map[string]any, map[string]*string, error) {
 
 func TestBodyHasMarkerStatusAndChecklist(t *testing.T) {
 	d := DesiredState(doc(t, nil), texts())
-	if len(d) != 2 || d[0].Item != "001" || d[1].Item != "002" {
-		t.Fatalf("inactive items are history: %+v", d)
+	if len(d) != 3 || d[0].Item != "001" || d[1].Item != "002" || d[0].Historical || d[1].Historical {
+		t.Fatalf("active items first, in roadmap order: %+v", d)
+	}
+	if !d[2].Historical || d[2].Item != "000" || d[2].Label != "status:abandoned" {
+		t.Fatalf("inactive items are marked historical: %+v", d[2])
 	}
 	b := d[0].Body
 	for _, want := range []string{"status `planned`", "- [x] T001 Implement slugify", "- [ ] T002 Export it"} {
@@ -297,5 +300,60 @@ func TestOldItemMarkerStillMatches(t *testing.T) {
 	}
 	if got["001"] != 7 || got["002"] != 8 {
 		t.Fatalf("%+v", idx)
+	}
+}
+
+// #264: an item the roadmap abandons after its issue exists gets its status label and body
+// brought up to date; sync still creates no issue for a historical item and never closes one.
+func TestHistoricalItemIssueKeptInStepNeverCreatedOrClosed(t *testing.T) {
+	f := newFake("pub-bot", nil)
+	l := f.loop()
+	l.Snapshot = snap(t)
+	if s, err := l.Sync(nil); err != nil || s.Created != 2 {
+		t.Fatalf("%+v %v (no issue for the already-historical 000)", s, err)
+	}
+	l.Snapshot = func() (map[string]any, map[string]*string, error) {
+		return doc(t, map[string]any{"status": "abandoned", "active": false, "superseded_by": nil}), texts(), nil
+	}
+	s, err := l.Sync(nil)
+	if err != nil || s.Created != 0 || s.Changed != 1 {
+		t.Fatalf("%+v %v", s, err)
+	}
+	var got Issue
+	for _, i := range f.issues {
+		if i.Number == 1 {
+			got = i
+		}
+	}
+	if !reflect.DeepEqual(got.Labels, []string{"status:abandoned"}) || got.State == "closed" {
+		t.Fatalf("labels %v state %q", got.Labels, got.State)
+	}
+	for _, want := range []string{"status `abandoned`", "**No longer on the roadmap:** this item is `abandoned`", "close this one when you agree"} {
+		if !strings.Contains(got.Body, want) {
+			t.Errorf("body lacks %q:\n%s", want, got.Body)
+		}
+	}
+	if s, _ := l.Sync(nil); s.Created != 0 || s.Changed != 0 {
+		t.Fatalf("not idempotent: %+v", s)
+	}
+}
+
+func TestHistoricalNoteNamesTheReplacement(t *testing.T) {
+	d := DesiredState(doc(t, map[string]any{"status": "abandoned", "active": false, "superseded_by": "031"}), texts())
+	if !strings.Contains(d[0].Body, "this item is `abandoned`, superseded by 031.") {
+		t.Fatal(d[0].Body)
+	}
+}
+
+func TestDriftHistoricalItemOpen(t *testing.T) {
+	d := DesiredState(doc(t, map[string]any{"status": "abandoned", "active": false}), texts())
+	if k := kinds(DriftReport(d, driftIssues("open", "status:abandoned"), nil, nil)); !reflect.DeepEqual(k, []string{"historical_item_open"}) {
+		t.Fatal(k)
+	}
+	if k := kinds(DriftReport(d, driftIssues("open", "status:planned"), nil, nil)); !reflect.DeepEqual(k, []string{"historical_item_open", "label_mismatch"}) {
+		t.Fatal(k)
+	}
+	if rep := DriftReport(d, driftIssues("closed", "status:abandoned"), nil, nil); len(rep) != 0 {
+		t.Fatal(rep)
 	}
 }

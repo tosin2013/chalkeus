@@ -152,9 +152,20 @@ func IssueBody(item map[string]any, tasks *string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// Desired is what one item's issue should look like.
+// Desired is what one item's issue should look like. Historical marks an inactive item
+// (abandoned or superseded): its existing issue is kept in step, but no issue is created for it.
 type Desired struct {
 	Item, Title, Body, Label, Status string
+	Historical                       bool
+}
+
+// historicalNote ends the body of an inactive item's issue (#264).
+func historicalNote(item map[string]any) string {
+	note := fmt.Sprintf("\n**No longer on the roadmap:** this item is `%s`", pyStr(item["status"]))
+	if by := item["superseded_by"]; truthy(by) {
+		note += fmt.Sprintf(", superseded by %s", pyStr(by))
+	}
+	return note + ". Chalkeus never closes issues; close this one when you agree.\n"
 }
 
 func isStatus(s string) bool {
@@ -166,23 +177,29 @@ func isStatus(s string) bool {
 	return false
 }
 
-// DesiredState lists the desired issue for every active item, in roadmap order (superseded items
-// are history).
+// DesiredState lists the desired issue for every item, in roadmap order. Inactive items
+// (abandoned, superseded) are marked Historical: sync updates an issue they already have, so its
+// status label and body don't stay at their last active state (#264), but never creates one.
 func DesiredState(doc map[string]any, texts map[string]*string) []Desired {
 	var out []Desired
 	items, _ := doc["items"].([]any)
 	for _, x := range items {
 		it, _ := x.(map[string]any)
+		historical := false
 		if a, ok := it["active"]; ok && !truthy(a) {
-			continue
+			historical = true
 		}
 		status, _ := it["status"].(string)
 		if !isStatus(status) {
 			status = "undecided"
 		}
 		id := pyStr(it["id"])
-		out = append(out, Desired{Item: id, Title: id + " — " + pyStr(it["title"]), Body: IssueBody(it, texts[id]),
-			Label: LabelPrefix + status, Status: status})
+		body := IssueBody(it, texts[id])
+		if historical {
+			body += historicalNote(it)
+		}
+		out = append(out, Desired{Item: id, Title: id + " — " + pyStr(it["title"]), Body: body,
+			Label: LabelPrefix + status, Status: status, Historical: historical})
 	}
 	return out
 }
@@ -238,8 +255,9 @@ type Op struct {
 }
 
 // PlanOps lists the writes that bring GitHub in line with desired: missing labels, missing
-// issues, and title/body/status-label edits (other labels are kept). It never closes or
-// deletes.
+// issues, and title/body/status-label edits (other labels are kept), including the existing
+// issues of historical items. It never closes or deletes, and creates no issue for a historical
+// item.
 func PlanOps(desired []Desired, issues []Issue, labels map[string]bool) []Op {
 	var ops []Op
 	var missing []Label
@@ -258,6 +276,9 @@ func PlanOps(desired []Desired, issues []Issue, labels map[string]bool) []Op {
 	idx, _ := ByItem(issues)
 	for _, d := range desired {
 		cur, ok := lookup(idx, d.Item)
+		if !ok && d.Historical {
+			continue
+		}
 		if !ok {
 			ops = append(ops, Op{Kind: "create-issue", Item: d.Item, Title: d.Title, Body: d.Body, Set: []string{d.Label}})
 			continue
@@ -314,6 +335,9 @@ func DriftReport(desired []Desired, issues []Issue, prs []map[string]any, number
 	for _, d := range desired {
 		want[d.Item] = true
 		cur, ok := lookup(idx, d.Item)
+		if !ok && d.Historical {
+			continue
+		}
 		if !ok {
 			out = append(out, pyrepr.NewOrdered("kind", "missing_issue", "item", d.Item))
 			continue
@@ -331,6 +355,12 @@ func DriftReport(desired []Desired, issues []Issue, prs []map[string]any, number
 		}
 		if len(hs) != 1 || hs[0] != d.Label {
 			out = append(out, pyrepr.NewOrdered("kind", "label_mismatch", "item", d.Item, "issue", cur.Number, "want", d.Label, "have", have))
+		}
+		if d.Historical {
+			if cur.State == "open" {
+				out = append(out, pyrepr.NewOrdered("kind", "historical_item_open", "item", d.Item, "issue", cur.Number, "status", d.Status))
+			}
+			continue
 		}
 		if d.Status == "verified" && cur.State == "open" {
 			out = append(out, pyrepr.NewOrdered("kind", "open_but_verified", "item", d.Item, "issue", cur.Number))
