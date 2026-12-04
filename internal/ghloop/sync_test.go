@@ -339,9 +339,57 @@ func TestHistoricalItemIssueKeptInStepNeverCreatedOrClosed(t *testing.T) {
 }
 
 func TestHistoricalNoteNamesTheReplacement(t *testing.T) {
-	d := DesiredState(doc(t, map[string]any{"status": "abandoned", "active": false, "superseded_by": "031"}), texts())
-	if !strings.Contains(d[0].Body, "this item is `abandoned`, superseded by 031.") {
+	d := DesiredState(doc(t, map[string]any{
+		"status": "verified", "active": false, "superseded_by": "031",
+		"supersession": map[string]any{"valid": true},
+	}), texts())
+	if !d[0].Historical || !strings.Contains(d[0].Body, "this item is `verified`, superseded by 031.") {
 		t.Fatal(d[0].Body)
+	}
+}
+
+func TestDeferredItemUsesNormalIssueSyncAndDrift(t *testing.T) {
+	f := newFake("pub-bot", nil)
+	l := f.loop()
+	l.Snapshot = func() (map[string]any, map[string]*string, error) {
+		return doc(t, map[string]any{"status": "deferred", "active": false, "superseded_by": nil}), texts(), nil
+	}
+	s, err := l.Sync(nil)
+	if err != nil || s.Created != 2 {
+		t.Fatalf("expected issues for the deferred and planned items: %+v, %v", s, err)
+	}
+	for i := range f.issues {
+		issue := &f.issues[i]
+		if !strings.HasPrefix(issue.Body, "<!-- chalkeus:item=001 -->") {
+			continue
+		}
+		if !reflect.DeepEqual(issue.Labels, []string{"status:deferred"}) ||
+			!strings.Contains(issue.Body, "status `deferred`") ||
+			!strings.Contains(issue.Body, "- [x] T001 Implement slugify") ||
+			strings.Contains(issue.Body, "No longer on the roadmap") {
+			t.Fatalf("unexpected deferred issue: %+v", issue)
+		}
+		rep, err := l.Drift(nil)
+		if err != nil || len(rep) != 0 {
+			t.Fatalf("open deferred issue: %v, %v", rep, err)
+		}
+		issue.State = "closed"
+		rep, err = l.Drift(nil)
+		if k := kinds(rep); err != nil || !reflect.DeepEqual(k, []string{"closed_but_not_verified"}) {
+			t.Fatalf("closed deferred issue: %v, %v", k, err)
+		}
+		return
+	}
+	t.Fatal("deferred issue not found")
+}
+
+func TestDeferredItemWithInvalidReplacementIsNotHistorical(t *testing.T) {
+	d := DesiredState(doc(t, map[string]any{
+		"status": "deferred", "active": false, "superseded_by": "999",
+		"supersession": map[string]any{"valid": false},
+	}), texts())
+	if d[0].Historical {
+		t.Fatalf("invalid replacement made a deferred item historical: %+v", d[0])
 	}
 }
 

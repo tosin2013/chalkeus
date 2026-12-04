@@ -152,14 +152,14 @@ func IssueBody(item map[string]any, tasks *string) string {
 	return strings.Join(lines, "\n") + "\n"
 }
 
-// Desired is what one item's issue should look like. Historical marks an inactive item
-// (abandoned or superseded): its existing issue is kept in step, but no issue is created for it.
+// Desired is what one item's issue should look like. Historical marks an abandoned or
+// superseded item: its existing issue is kept in step, but no issue is created for it.
 type Desired struct {
 	Item, Title, Body, Label, Status string
 	Historical                       bool
 }
 
-// historicalNote ends the body of an inactive item's issue (#264).
+// historicalNote ends the body of a historical item's issue (#264).
 func historicalNote(item map[string]any) string {
 	note := fmt.Sprintf("\n**No longer on the roadmap:** this item is `%s`", pyStr(item["status"]))
 	if by := item["superseded_by"]; truthy(by) {
@@ -177,19 +177,23 @@ func isStatus(s string) bool {
 	return false
 }
 
-// DesiredState lists the desired issue for every item, in roadmap order. Inactive items
-// (abandoned, superseded) are marked Historical: sync updates an issue they already have, so its
+// DesiredState lists the desired issue for every item, in roadmap order. Abandoned and
+// superseded items are marked Historical: sync updates an issue they already have, so its
 // status label and body don't stay at their last active state (#264), but never creates one.
 func DesiredState(doc map[string]any, texts map[string]*string) []Desired {
 	var out []Desired
 	items, _ := doc["items"].([]any)
 	for _, x := range items {
 		it, _ := x.(map[string]any)
-		historical := false
-		if a, ok := it["active"]; ok && !truthy(a) {
-			historical = true
-		}
 		status, _ := it["status"].(string)
+		active, hasActive := it["active"]
+		superseded := hasActive && !truthy(active) && truthy(it["superseded_by"])
+		supersession, _ := it["supersession"].(map[string]any)
+		if valid, ok := supersession["valid"].(bool); ok {
+			superseded = valid
+		}
+		// The snapshot also marks deferred items inactive. They use normal issue handling.
+		historical := status == "abandoned" || superseded
 		if !isStatus(status) {
 			status = "undecided"
 		}
