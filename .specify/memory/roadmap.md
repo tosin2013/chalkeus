@@ -1,7 +1,56 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.46.0 → 1.46.1 (this revision)
+Version change: 1.48.0 → 1.48.1 (this revision)
+Bump rationale: PATCH — wording: 011's notes link Issue #25. No scope or status changed.
+Changes this revision (owner go-ahead 2026-12-04, from /speckit.spec-status.issues):
+  - 011: notes link Issue #25 (watch in the cluster), the part of it 004's notes assign to
+    the operator. 004 keeps its link; the issue stays open until 011 delivers.
+Specs affected: 011
+Open questions added/resolved: none
+
+Prior: Version change: 1.47.3 → 1.48.0
+Bump rationale: MINOR — one new planned item, 049. No existing item changed.
+Changes this revision (owner go-ahead 2026-12-03, from /speckit.spec-status.issues):
+  - 049 (new, planned): Gitea and Forgejo as a Git host behind 037's interface, plus an
+    in-cluster Gitea for air-gapped runs and tests. Links Issue #145, which was outside the
+    roadmap. Depends on 037; not part of 013.
+Specs affected: 049 (new)
+Open questions added/resolved: none
+
+Prior: Version change: 1.47.2 → 1.47.3
+Bump rationale: PATCH — wording: 037 and 038 link Issue #144. No scope or status changed.
+Changes this revision (owner go-ahead 2026-12-03, from /speckit.spec-status.issues):
+  - 037, 038: the Addresses field names Issue #144 (pluggable SCM, phases 1 and 2) in the
+    linked form.
+Specs affected: 037, 038
+Open questions added/resolved: none
+
+Prior: Version change: 1.47.1 → 1.47.2
+Bump rationale: PATCH — wording: 026's notes link Issue #142. No scope or status changed.
+Changes this revision (owner go-ahead 2026-12-03, from /speckit.spec-status.issues):
+  - 026: "from issue #142" rewritten as "from Issue #142", so the roadmap links the issue
+    the item came from.
+Specs affected: 026
+Open questions added/resolved: none
+
+Prior: Version change: 1.47.0 → 1.47.1
+Bump rationale: PATCH — wording: 011's notes link Issue #44. No scope or status changed.
+Changes this revision (owner go-ahead 2026-12-03, from /speckit.spec-status.issues):
+  - 011: the spec-status library note names Issue #44 (the gate's switch to the library),
+    which was outside the roadmap.
+Specs affected: 011
+Open questions added/resolved: none
+
+Prior: Version change: 1.46.1 → 1.47.0
+Bump rationale: MINOR — one new planned item, 048. No existing item changed.
+Changes this revision (owner go-ahead 2026-12-03, from /speckit.spec-status.issues):
+  - 048 (new, planned): reset-fixture reopens fixture item issues that an earlier run's PRs
+    closed. Links Issue #43, which was outside the roadmap.
+Specs affected: 048 (new)
+Open questions added/resolved: none
+
+Prior: Version change: 1.46.0 → 1.46.1
 Bump rationale: PATCH — a fix recorded under verified item 004; no new item or open question.
 Changes this revision (owner go-ahead 2026-12-04, Tosin Akinosho):
   - 004 gains a sync fix from animspec-tv (issue #264): an item the roadmap abandons or
@@ -1499,7 +1548,9 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 004, 005, 016
 - **Governed by:** C-01, C-02, C-03, C-04, C-07, C-08, C-10, C-11, C-14
 - **Addresses:** docs/prd.md F2, N1, §9 M4
-- **Notes:** Owner decision 2026-11-14. 007 (observability), 009 (period budgets) and 010
+- **Notes:** Owner decision 2026-11-14. Issue #25 (watch in the cluster, not on the operator's
+  machine) is this item's part: 004's notes assign the in-cluster watcher to this operator.
+  007 (observability), 009 (period budgets) and 010
   (event-proposed runs) gain the most in cluster mode. Decide here how runs get namespaces
   when users cannot create them. Depends on spec-status shipping a CLI container image for
   the in-cluster gate (PRD §8). The GitHub App is the recommended publisher credential here.
@@ -1513,7 +1564,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   and runs record the companion's repository, commit and folder exactly as in laptop mode.
   The test-author Job (018) is the only cluster identity that may write the companion, and it
   runs in its own namespace; the operator's grader path stays read-only.
-  **spec-status library (owner decision 2026-11-18):** when 011 starts, the spec-status
+  **spec-status library (owner decision 2026-11-18; Issue #44):** when 011 starts, the spec-status
   developers work on the Go library (tosin2013/spec-status#65) first, so the operator evaluates
   the gate in-process instead of running the `spec` CLI in a container; the CLI container image
   is the fallback. Afterwards, `pilot doctor` and the CLI's gate move to the same library. The
@@ -2209,7 +2260,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Spec dir:** specs/026-slice-runs/
 - **Governed by:** C-01, C-02, C-04, C-12, C-14
 - **Addresses:** docs/prd.md F1, F8
-- **Notes:** Owner decision 2026-11-21 (Tosin Akinosho), from issue #142. It ships with the
+- **Notes:** Owner decision 2026-11-21 (Tosin Akinosho), from Issue #142. It ships with the
   laptop release (013 depends on it), because real projects have items with several stories of
   different risk. Without slices, operators accept large PRs that are hard to review, or split
   stories into roadmap items and so change what "done" means for dependents.
@@ -2687,7 +2738,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   (later, through the same interface); webhooks (forge polls, as today).
 - **Depends on:** 004, 016, 024
 - **Governed by:** C-03, C-04, C-07, C-11, C-14
-- **Addresses:** docs/prd.md F11; issue #144
+- **Addresses:** docs/prd.md F11; Issue #144
 - **Spec dir:** specs/037-pluggable-scm/
 - **Notes:** Added 2026-11-26 (owner, issue #144). Phase 1 ships with the laptop release (013).
   The issue writes the settings as `PILOT_*`; profiles use `FORGE_*` names since 027, read as
@@ -2716,7 +2767,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Scope (out):** Bitbucket Data Center/Server and Azure DevOps; webhooks.
 - **Depends on:** 037
 - **Governed by:** C-04, C-11
-- **Addresses:** docs/prd.md F11; issue #144
+- **Addresses:** docs/prd.md F11; Issue #144
 - **Notes:** Added 2026-11-26 (owner, issue #144). Not part of the laptop release (013).
 
 ### 039 — Subscription logins for the worker's model (OAuth, e.g. ChatGPT)  [status: needs-info]
@@ -3433,6 +3484,34 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   044 (the audit's findings are another candidate source) and 035 (hidden-test output in evidence, planned). Depends on none of the
   drafts.
 
+### 048 — reset-fixture reopens item issues closed by earlier runs  [status: planned]
+
+- **Description:** `forge reset-fixture` also reopens the fixture's item issues that an earlier
+  run's PRs closed (`Closes #N`), so later runs don't report drift they didn't cause.
+- **Outcome:** After `reset-fixture`, every fixture item issue is open again, and the next run's
+  `github drift` reports no difference caused by an earlier run.
+- **Scope (in):** reopening closed item issues in the fixture repository during `reset-fixture`.
+- **Scope (out):** target repositories other than the fixture.
+- **Depends on:** none
+- **Notes:** Issue #43. Gap left by 016's port of `reset-fixture` (`internal/cli/fixture.go`
+  closes PRs only). Added 2026-12-03 from the spec-status issues reconciliation.
+
+### 049 — Gitea and Forgejo as a Git host, and an in-cluster Gitea  [status: planned]
+
+- **Description:** Add Gitea (and Forgejo, its API-compatible fork) as a Git host through the
+  host interface 037 adds, and use a local Gitea as an in-cluster Git host for air-gapped
+  laptop runs and integration tests.
+- **Outcome:** A target or companion on Gitea or Forgejo runs with the same guarantees as on
+  the other hosts, and a run can use an in-cluster Gitea with no external Git host.
+- **Scope (in):** a Gitea/Forgejo host behind 037's interface; an in-cluster Gitea for
+  air-gapped runs and tests.
+- **Scope (out):** 038's loop features on Gitea, unless added later.
+- **Depends on:** 037
+- **Addresses:** docs/prd.md F11
+- **Notes:** Issue #145 (filed 2026-11-21, asked to ship with 037 in the laptop release; 013's
+  scope was set on 2026-11-26 without it, so it is not part of 013). Added 2026-12-03 from the
+  spec-status issues reconciliation.
+
 ## Open Questions
 
 - Q1 — Final project name and repo location (new repo vs. inside the spec-status
@@ -3638,4 +3717,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.46.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-04
+**Version**: 1.48.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-04
