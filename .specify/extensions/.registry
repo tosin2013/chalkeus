@@ -19,9 +19,9 @@
       "installed_at": "2026-11-13T01:30:50.523823+00:00"
     },
     "spec-status": {
-      "version": "0.3.0",
+      "version": "0.6.0",
       "source": "local",
-      "manifest_hash": "sha256:69d82b6028522e3a3f67af6f120ad996f5e9523aec0744b4947d47f480e10819",
+      "manifest_hash": "sha256:bf92a663c6a87a39eb25aa96e5c8c967a707c1208faccfe0ade314e73403675c",
       "enabled": true,
       "priority": 10,
       "registered_commands": {
@@ -31,11 +31,12 @@
           "speckit.spec-status.reconcile",
           "speckit.spec-status.unblock",
           "speckit.spec-status.verify-readiness",
-          "speckit.spec-status.close-gap"
+          "speckit.spec-status.close-gap",
+          "speckit.spec-status.issues"
         ]
       },
       "registered_skills": [],
-      "installed_at": "2026-11-15T02:09:09.618838+00:00"
+      "installed_at": "2026-12-04T03:00:00.456380+00:00"
     }
   }
 }
