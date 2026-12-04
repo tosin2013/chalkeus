@@ -1,7 +1,38 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.48.0 → 1.48.1 (this revision)
+Version change: 1.48.1 → 1.48.2 (this revision)
+Bump rationale: PATCH — wording: tracking-issue links on items that had none. No scope or status changed.
+Changes this revision (owner go-ahead 2026-12-04, from /speckit.spec-status.issues track planned,in-progress):
+  - 005: notes link Issue #267, its new tracking issue (M4 OpenShift and remote clusters).
+  - 007: notes link Issue #268, its new tracking issue (Operator observability).
+  - 008: notes link Issue #269, its new tracking issue (More harnesses (Claude Code, Codex)).
+  - 009: notes link Issue #270, its new tracking issue (Period spend budget at the gate).
+  - 010: notes link Issue #271, its new tracking issue (Event-proposed runs).
+  - 013: notes link Issue #272, its new tracking issue (Installable pilot release).
+  - 015: notes link Issue #273, its new tracking issue (Released waves).
+  - 020: notes link Issue #274, its new tracking issue (Model profiles and usage).
+  - 022: notes link Issue #275, its new tracking issue (Operator-supplied toolchain images).
+  - 023: notes link Issue #276, its new tracking issue (Quarkus reference project on OpenShift).
+  - 028: notes link Issue #277, its new tracking issue (Work governance: approved work only, TODOs as proposals, stop at the bar).
+  - 029: notes link Issue #278, its new tracking issue (Brownfield intake: tech-debt triage and dependency items).
+  - 030: notes link Issue #279, its new tracking issue (Resource budgets and capacity checks).
+  - 033: notes link Issue #280, its new tracking issue (Research before build: route unknown work back to planning).
+  - 034: notes link Issue #281, its new tracking issue (Community validation of the macOS path).
+  - 035: notes link Issue #282, its new tracking issue (Keep hidden-test output out of committed evidence).
+  - 036: notes link Issue #283, its new tracking issue (Measure a target before building: `doctor --measure` and a CI review).
+  - 040: notes link Issue #284, its new tracking issue (Watching drafts and runs: progress, safe logs, one watcher per target).
+  - 041: notes link Issue #285, its new tracking issue (Proven hidden tests: a reference check, a per-test vote and a test plan).
+  - 042: notes link Issue #286, its new tracking issue (Crash recovery: no duplicate PRs after a retry, resume a crashed run).
+  - 043: notes link Issue #287, its new tracking issue (Attempt usage that survives every exit, and a dollar cap that works).
+  - 044: notes link Issue #288, its new tracking issue (Brownfield onboarding audit: find the gaps before the first run, link them as issues, hard-stop on anything unknown).
+  - 045: notes link Issue #289, its new tracking issue (Rework from review: one approved, isolated attempt that answers the owner's review of a draft PR).
+  - 046: notes link Issue #290, its new tracking issue (Outcome report: cost per verified item, attempts to first pass, time to verified).
+  - 047: notes link Issue #291, its new tracking issue (Lessons loop: repeated failures become proposed doc, config and planning changes that a human approves).
+Specs affected: 005, 007, 008, 009, 010, 013, 015, 020, 022, 023, 028, 029, 030, 033, 034, 035, 036, 040, 041, 042, 043, 044, 045, 046, 047
+Open questions added/resolved: none
+
+Prior: Version change: 1.48.0 → 1.48.1
 Bump rationale: PATCH — wording: 011's notes link Issue #25. No scope or status changed.
 Changes this revision (owner go-ahead 2026-12-04, from /speckit.spec-status.issues):
   - 011: notes link Issue #25 (watch in the cluster), the part of it 004's notes assign to
@@ -1414,7 +1445,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 003, 031 (2026-11-23: the macOS-host acceptance needs 031's multi-arch
   images)
 - **Addresses:** docs/prd.md §9 M4, F2, N1
-- **Notes:** In-cluster planning is optional per the PRD; OpenShift is the
+- **Notes:** Issue #267 (tracking issue). In-cluster planning is optional per the PRD; OpenShift is the
   required part. Decide whether OpenShift needs its own image variants (for example UBI
   base, arbitrary-UID support) published to Quay, or the C-09 images mirrored there; the
   003 image workflow takes the registry as a parameter (003 showed the images already run
@@ -1473,7 +1504,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 002
 - **Governed by:** C-10
 - **Addresses:** constitution Security & Isolation Constraints (telemetry); docs/prd.md N4
-- **Notes:** Proposed in the 003 Kelos review; closes Q6 (owner decision 2026-11-13).
+- **Notes:** Issue #268 (tracking issue). Proposed in the 003 Kelos review; closes Q6 (owner decision 2026-11-13).
 
 ### 008 — More harnesses (Claude Code, Codex)  [status: planned]
 
@@ -1487,7 +1518,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 003
 - **Governed by:** C-03, C-07, C-09
 - **Addresses:** docs/prd.md §2 (harness-agnostic), N2
-- **Notes:** Proposed in the 003 Kelos review (owner decision 2026-11-13). Under C-12 an
+- **Notes:** Issue #269 (tracking issue). Proposed in the 003 Kelos review (owner decision 2026-11-13). Under C-12 an
   event can only *propose*; a human still releases the item (015).
   **Amended 2026-11-18 (owner):** scope gains each harness's own login import
   (`import-claude-code`, `import-codex`), like `import-opencode --from-login`: one credential
@@ -1506,7 +1537,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 002
 - **Governed by:** C-01, C-02
 - **Addresses:** docs/prd.md F7
-- **Notes:** Idea borrowed from Kelos's admission-time TaskBudget (attributed in the 003
+- **Notes:** Issue #270 (tracking issue). Idea borrowed from Kelos's admission-time TaskBudget (attributed in the 003
   review; owner decision 2026-11-13).
 
 ### 010 — Event-proposed runs  [status: planned]
@@ -1522,7 +1553,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 004, 011 (2026-11-19: the webhook receiver is the operator's)
 - **Governed by:** C-01, C-02, C-04
 - **Addresses:** docs/prd.md F6
-- **Notes:** Proposed in the 003 Kelos review (owner decision 2026-11-13). A merged
+- **Notes:** Issue #271 (tracking issue). Proposed in the 003 Kelos review (owner decision 2026-11-13). A merged
   spec-and-tasks PR is a natural event to start 018's opt-in auto-draft of hidden tests
   (2026-11-18); it proposes a draft, not a run, and a human still merges the tests.
   **Amended 2026-11-19 (owner): signed webhooks, cluster mode.** Label proposals moved to 021
@@ -1625,7 +1656,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Scope (out):** OS package managers; signing beyond checksums (revisit with Q10).
 - **Depends on:** 016, 024, 021, 026, 027, 029, 031, 037 (2026-11-26: pluggable SCM phase 1 for GitLab and Bitbucket Cloud ships with the laptop release; phase 2 in item 038 does not. 2026-11-23: macOS support with multi-arch images and kind on Docker Desktop ships with the laptop release. 2026-11-23: brownfield intake including failed Dependabot PRs ships with the laptop release. 2026-11-22: it ships under the new name. 2026-11-19: the laptop release includes auto-draft and the
   manager loop. 2026-11-21: it also ships slice runs)
-- **Notes:** **Owner decision 2026-11-26 (issue #144):** pluggable SCM phase 1 (037) ships with
+- **Notes:** Issue #272 (tracking issue). **Owner decision 2026-11-26 (issue #144):** pluggable SCM phase 1 (037) ships with
   the laptop release, so teams on GitLab or Bitbucket Cloud can use it without a GitHub mirror.
   **Owner decision 2026-11-23:** brownfield intake (029), including failed
   Dependabot PRs, ships with the laptop release. **Owner decision 2026-11-21 (issue #142):** the laptop release ships with slice
@@ -1775,7 +1806,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 014, 009
 - **Governed by:** C-01, C-02, C-04, C-07, C-12
 - **Addresses:** docs/prd.md §4 step 8, F6, F7
-- **Notes:** Owner decisions 2026-11-15:
+- **Notes:** Issue #273 (tracking issue). Owner decisions 2026-11-15:
   - humans plan, research and unblock, and agents build released items;
   - blocked items in a release follow the dependency order (the pilot's A→B gate, scaled up).
 
@@ -2001,7 +2032,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   integrations; automatic model choice without the human seeing it in the mode.
 - **Depends on:** 009, 014
 - **Governed by:** C-01, C-02, C-10
-- **Notes:** Owner decision 2026-11-18, after the first `cli-schema-mcp` run's key was blocked
+- **Notes:** Issue #274 (tracking issue). Owner decision 2026-11-18, after the first `cli-schema-mcp` run's key was blocked
   by its provider for heavy use.
   **Backlog (owner, 2026-11-18), best done once clusters are up (011):** the first real attempt
   on `cli-schema-mcp` used ~326k tokens. Ideas to cut that: prompt guidance per item (which
@@ -2082,7 +2113,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   users.
 - **Depends on:** 014
 - **Governed by:** C-08, C-09 (operator-supplied exception), C-14
-- **Notes:** Owner decision 2026-11-18: split from 014 so 014 closes on the four built-in
+- **Notes:** Issue #275 (tracking issue). Owner decision 2026-11-18: split from 014 so 014 closes on the four built-in
   toolchains (JDK 21 + Maven, Node.js 24, Python 3.13, Go). 014's tasks.md keeps T042, T043 and
   T055 as the starting point.
 
@@ -2109,7 +2140,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   017).
 - **Depends on:** 014, 017, 011
 - **Governed by:** C-04, C-09, C-12, C-14
-- **Notes:** Owner decision 2026-11-19, from 014's debrief: "something similar to what we did
+- **Notes:** Issue #276 (tracking issue). Owner decision 2026-11-19, from 014's debrief: "something similar to what we did
   with Stockroom, but with Quarkus; the Java EAP could be a stretch goal when running in
   OpenShift". Owner decision 2026-11-19 (later the same day): 023 starts only once the operator
   runs in OpenShift (011, which itself needs 005), because its code generation uses models
@@ -2361,7 +2392,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 014, 021
 - **Governed by:** C-01, C-02, C-04, C-12
 - **Addresses:** docs/prd.md F1, F8
-- **Notes:** Owner decision 2026-11-23: fold repo-governor's useful rules into Chalkeus
+- **Notes:** Issue #277 (tracking issue). Owner decision 2026-11-23: fold repo-governor's useful rules into Chalkeus
   rather than revive it as a separate product. The rules to keep: discovery confers no
   authority; admission is a human act; stop when the acceptance bar is met; "done" is
   evidence, not a ticked task list; a deterministic gate, not a prompt. 014 already starts
@@ -2398,7 +2429,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 014
 - **Governed by:** C-01, C-04, C-12, C-14
 - **Spec dir:** specs/029-brownfield-intake/
-- **Notes:** Added 2026-11-23 (owner), from onboarding tosin2013/documcp for 026's live slice
+- **Notes:** Issue #278 (tracking issue). Added 2026-11-23 (owner), from onboarding tosin2013/documcp for 026's live slice
   run: all 22 open Dependabot PRs failed one shared check (the production `npm audit`, red since
   new advisories landed on `main`), so the repository's auto-merge stalled and the pile grew;
   many were already superseded by one `npm audit fix`. A forge worker couldn't help: the grader
@@ -2436,7 +2467,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 014
 - **Governed by:** C-02, C-03, C-11, C-16
 - **Spec dir:** specs/030-resource-budgets/
-- **Notes:** Added 2026-11-24 (owner), from onboarding tosin2013/documcp for 026's live slice
+- **Notes:** Issue #279 (tracking issue). Added 2026-11-24 (owner), from onboarding tosin2013/documcp for 026's live slice
   run. `forge author check` failed `DRAFT_SUITE_FAILS`: the project's own tests hit the grader's
   600-second per-command limit on the unchanged code. Reproduced on 2 cores (the grader's CPU):
   the 1,706 tests finish in about 65 s, then Jest, running in band, never exits because of
@@ -2573,7 +2604,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 026, 030
 - **Governed by:** C-01, C-04, C-12, C-16
 - **Spec dir:** specs/033-research-before-build/
-- **Notes:** Added 2026-11-25 (owner). From documcp's US1 run 20261125T163307Z: attempt 1 used
+- **Notes:** Issue #280 (tracking issue). Added 2026-11-25 (owner). From documcp's US1 run 20261125T163307Z: attempt 1 used
   its whole 2,400 s deadline hunting Jest's leaked handles (task T003, "locate the suites that
   leave handles open") and edited `package-lock.json` outside the slice's allowed paths. A
   bigger budget (030) or one task per attempt (032) doesn't help when a task is research or the
@@ -2598,7 +2629,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   (031's scope out).
 - **Depends on:** 031
 - **Governed by:** C-06, C-07, C-11
-- **Notes:** Added 2026-11-25 (owner): 031's T030 (SC-005) needs a Mac without forge's
+- **Notes:** Issue #281 (tracking issue). Added 2026-11-25 (owner): 031's T030 (SC-005) needs a Mac without forge's
   prerequisites, which the maintainer doesn't have to hand; it is open to community
   contributors, like 005's community validation path. 031's scripted check already ran every
   install command of the guide's macOS section as written (spec-status and Go downloads and
@@ -2620,7 +2651,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   separately); the worker's isolation, which already keeps hidden tests away (P11).
 - **Depends on:** 014
 - **Governed by:** C-14
-- **Notes:** Added 2026-11-25 (owner), from 031's privacy check (T031,
+- **Notes:** Issue #282 (tracking issue). Added 2026-11-25 (owner), from 031's privacy check (T031,
   specs/031-macos-multiarch/evidence/privacy.md): 14 committed `prefetch.json` files across
   specs carry hidden-test output from the private companion. Workers never see evidence, so
   runs aren't affected; the companion's confidentiality is. 040 shows hidden-test failure
@@ -2679,7 +2710,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 030, 033
 - **Governed by:** C-01, C-04, C-12, C-16
 - **Spec dir:** specs/036-measure-and-ci-review/
-- **Notes:** Added 2026-11-26 (owner). From documcp's 001 US1 slice (runs
+- **Notes:** Issue #283 (tracking issue). Added 2026-11-26 (owner). From documcp's 001 US1 slice (runs
   20261125T163307Z, 20261125T191444Z, 20261125T200730Z, 20261125T223435Z): each failed attempt
   came from something measurable before the first run: leaked handles (40 min of searching), a
   worker OOM-killed at 2Gi, a deadline too short for a 222 s test run, a coverage gate the
@@ -2849,7 +2880,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   dashboards; storing agent output in evidence (035).
 - **Depends on:** 024, 026
 - **Governed by:** C-10, C-14
-- **Notes:** Added 2026-11-28 (owner), from documcp item 004's author draft: a two-day-old
+- **Notes:** Issue #284 (tracking issue). Added 2026-11-28 (owner), from documcp item 004's author draft: a two-day-old
   `author watch` kept running beside a new one; both used namespace `pilot-a-documcp-004` and
   kept deleting each other's pods (64 draft records, a 41-minute timeout, no PR), and the
   restarted watcher waited on a pod that was already gone. Nobody could tell a working draft
@@ -2900,7 +2931,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 014, 024
 - **Governed by:** C-12, C-14
 - **Spec dir:** specs/041-proven-hidden-tests/
-- **Notes:** Added 2026-11-28 (owner), after three attempts in a row (documcp 001 US2 twice, 004
+- **Notes:** Issue #285 (tracking issue). Added 2026-11-28 (owner), after three attempts in a row (documcp 001 US2 twice, 004
   attempt 2) passed G1–G4 and failed G5 with the output withheld; 004 attempt 2 matched the spec's
   research helper exactly and reproduced all 52 tool schemas of the contract, so the tests are
   the suspect (the owner's local check decides). The author's check today only proves the tests
@@ -2939,7 +2970,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 004, 025
 - **Governed by:** C-02, C-04, C-11, C-12
 - **Addresses:** docs/prd.md F8
-- **Notes:** Drafted 2026-11-26 for the owner's review, from the durable-execution review
+- **Notes:** Issue #286 (tracking issue). Drafted 2026-11-26 for the owner's review, from the durable-execution review
   (Relay MSG-2268, thread CHALKEUS-DURABLE-EXECUTION-20261126, after Kiran Prakash's article
   on durable execution for agents). Findings G2 and G1 at commit 6c05c5d: `publish.py` looks
   up open PRs only, and `Resume` refuses any run that is not paused. When 037 adds GitLab and
@@ -2986,7 +3017,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 002, 014
 - **Governed by:** C-03, C-10
 - **Addresses:** docs/prd.md F7
-- **Notes:** Drafted 2026-11-26 for the owner's review. The documcp attempts that timed out
+- **Notes:** Issue #287 (tracking issue). Drafted 2026-11-26 for the owner's review. The documcp attempts that timed out
   at the worker deadline kept no usage (friction F15, see 032), and every attempt so far
   ran in `token-fallback` with a cost of 0, so the $1 cap never applied in dollars. Those
   numbers can't be recovered; this item is forward-looking. Relations: 008's per-harness
@@ -3192,7 +3223,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 004, 029, 036
 - **Governed by:** C-01, C-03, C-04, C-12, C-14
 - **Addresses:** docs/prd.md F3, F9, F11
-- **Notes:** Added by the owner's request (2026-12-02), after spec-status 0.6.0 added the issues
+- **Notes:** Issue #288 (tracking issue). Added by the owner's request (2026-12-02), after spec-status 0.6.0 added the issues
   skill, and revised 2026-12-03 after the owner's "Loop Engineering" post and the hard-stop
   direction (t131u, t132u): brownfield repositories arrive with many open issues, and the owner
   wants the audit to create issues that link to the roadmap, as that skill does, to find a
@@ -3314,7 +3345,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 004, 014
 - **Governed by:** C-03, C-04, C-11, C-12, C-14
 - **Addresses:** docs/prd.md F8, F9
-- **Notes:** Added by the owner's choice (2026-12-03) from the landscape gap list. Evidence: every
+- **Notes:** Issue #289 (tracking issue). Added by the owner's choice (2026-12-03) from the landscape gap list. Evidence: every
   comparable product takes review comments back into the agent (Kiro `/kiro all`, Devin `/devin`,
   Copilot `@copilot` on a PR, Claude Code `@claude`; see `software-factory-landscape.md` §5); and
   documcp already needed it: PR #217 (run `20261125T223435Z`, slice US1) merged with a second commit,
@@ -3400,7 +3431,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 002, 014
 - **Governed by:** C-01, C-10, C-14, C-16
 - **Addresses:** docs/prd.md F9, section 10 (success metrics)
-- **Notes:** Added by the owner's choice (2026-12-03) from the landscape gap list. Factory.ai and AWS both
+- **Notes:** Issue #290 (tracking issue). Added by the owner's choice (2026-12-03) from the landscape gap list. Factory.ai and AWS both
   say tokens are the wrong unit: Factory publishes cost per merged PR, cycle time and autonomy ratio as its
   measures; AWS asks "merged, working changes per dollar" (see `software-factory-landscape.md` §2, §3;
   vendor pages, self-reported). Chalkeus already keeps almost everything needed (run.json spend per
@@ -3475,7 +3506,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 033, 036
 - **Governed by:** C-12, C-14, C-16, C-03
 - **Addresses:** docs/prd.md F9
-- **Notes:** Added by the owner's choice (2026-12-03) from the landscape gap list. Evidence that the loop
+- **Notes:** Issue #291 (tracking issue). Added by the owner's choice (2026-12-03) from the landscape gap list. Evidence that the loop
   matters and is manual: documcp's first slice produced the whole of `docs/strategies.md` (ten strategies and a case study) and several roadmap items (029, 030, 033, 036, 040, 041) from one friction log and a handful of runs (strategies.md §11; roadmap). The notes of 029, 030, 033, 036, 040 and 041 each name documcp as the origin, and 033's says the per-folder leak scan "is the first manual run of this loop". That worked because the owner and agents sat in the same
   chat; nothing makes the same pass happen for the next target. Factory.ai claims a "self-improving" loop and Kiro learns from PR comments (`software-factory-landscape.md` §3, §5; vendor claims, unverified in practice); Chalkeus's version keeps the human in it and keeps the data
   deterministic. Relates to 046 (the shared reader and the counts), 033 (signals and wording),
@@ -3717,4 +3748,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.48.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-04
+**Version**: 1.48.2 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-04
