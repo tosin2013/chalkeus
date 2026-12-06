@@ -153,14 +153,14 @@ then sign in:
 gh auth login          # GitHub.com → HTTPS → authenticate in the browser
 ```
 
-**spec 0.4.1** ([spec-status](https://github.com/tosin2013/spec-status)), the gate.
+**spec 0.6.1** ([spec-status](https://github.com/tosin2013/spec-status)), the gate.
 Verify the checksum before installing:
 
 ```sh
 mkdir -p ~/.local/bin /tmp/spec && cd /tmp/spec
-gh release download v0.4.1 -R tosin2013/spec-status -p 'spec_0.4.1_linux_amd64.tar.gz' -p 'spec_0.4.1_checksums.txt'
-sha256sum -c --ignore-missing spec_0.4.1_checksums.txt          # must print: ... OK
-tar -xzf spec_0.4.1_linux_amd64.tar.gz && install -m 0755 spec_0.4.1_linux_amd64/spec ~/.local/bin/spec
+gh release download v0.6.1 -R tosin2013/spec-status -p 'spec_0.6.1_linux_amd64.tar.gz' -p 'spec_0.6.1_checksums.txt'
+sha256sum -c --ignore-missing spec_0.6.1_checksums.txt          # must print: ... OK
+tar -xzf spec_0.6.1_linux_amd64.tar.gz && install -m 0755 spec_0.6.1_linux_amd64/spec ~/.local/bin/spec
 cd ~
 ```
 
@@ -195,7 +195,7 @@ kind v0.27.0 and kubectl v1.32.2 into `~/.local/bin`, verifying their checksums.
 docker run --rm hello-world && gh auth status && spec --version && ~/.local/go/bin/go version
 ```
 
-You should see Docker's hello message, `Logged in to github.com`, `spec 0.4.1`, and
+You should see Docker's hello message, `Logged in to github.com`, `spec 0.6.1`, and
 `go version go1.27.4`.
 
 <a id="install-on-a-mac"></a>
@@ -221,14 +221,14 @@ mkdir -p ~/.local/bin
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile    # then open a new terminal
 ```
 
-**spec 0.4.1**, the gate. Forge runs this copy on your Mac, so it must be the pinned release
+**spec 0.6.1**, the gate. Forge runs this copy on your Mac, so it must be the pinned release
 (`doctor`'s `spec-status` row checks it):
 
 ```sh
 mkdir -p /tmp/spec && cd /tmp/spec
-gh release download v0.4.1 -R tosin2013/spec-status -p 'spec_0.4.1_darwin_arm64.tar.gz' -p 'spec_0.4.1_checksums.txt'
-shasum -a 256 -c --ignore-missing spec_0.4.1_checksums.txt      # must print: ... OK
-tar -xzf spec_0.4.1_darwin_arm64.tar.gz && install -m 0755 spec_0.4.1_darwin_arm64/spec ~/.local/bin/spec
+gh release download v0.6.1 -R tosin2013/spec-status -p 'spec_0.6.1_darwin_arm64.tar.gz' -p 'spec_0.6.1_checksums.txt'
+shasum -a 256 -c --ignore-missing spec_0.6.1_checksums.txt      # must print: ... OK
+tar -xzf spec_0.6.1_darwin_arm64.tar.gz && install -m 0755 spec_0.6.1_darwin_arm64/spec ~/.local/bin/spec
 cd ~
 ```
 

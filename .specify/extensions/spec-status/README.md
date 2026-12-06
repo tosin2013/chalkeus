@@ -1,4 +1,4 @@
-# spec-status extension v0.6.0
+# spec-status extension v0.6.1
 
 **Agent skills that turn `spec status` output into next actions.** This [Spec Kit](https://github.com/github/spec-kit) extension adds seven skills to your AI coding agent (Claude Code, Cursor, Codex, Copilot and the others Spec Kit supports). They read your roadmap through the read-only [`spec status`](https://github.com/tosin2013/spec-status) CLI, explain what it found, catch records that disagree with each other, and help you fix them. Every change is proposed and needs your approval.
 
@@ -59,7 +59,7 @@ specify extension add --dev /path/to/spec-status/extensions/spec-status
 
 `--dev` copies the folder at install time, so after changing it, run the command again with `--force`.
 
-Check that it worked: your agent's skill list should show six `speckit-spec-status-*` skills, and `specify extension list` should list `spec-status`.
+Check that it worked: your agent's skill list should show seven `speckit-spec-status-*` skills, and `specify extension list` should list `spec-status`.
 
 - **Upgrade:** run the `add` command again with the new version and `--force`.
 - **Remove:** `specify extension remove spec-status`. Nothing else in your project changes.
