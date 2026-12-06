@@ -1,7 +1,19 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.48.2 → 1.49.0 (this revision)
+Version change: 1.49.0 → 1.50.0 (this revision)
+Bump rationale: MINOR — material scope change: 047 gains a "Chalkeus defect" destination. No
+  status changed.
+Changes this revision (owner go-ahead 2026-12-06):
+  - 047: Scope (in) adds a "Chalkeus defect" destination for Chalkeus's own failure codes
+    (bad_frame, no_result, grader_error) and unknown_reason, shown after one run; forge prints a
+    safe-text issue draft for the Chalkeus repository and the gh command and never files it; the
+    operator checks for duplicates and files after approval. Notes record why (documcp 004's
+    prove failed with bad_frame).
+Specs affected: 047
+Open questions added/resolved: none
+
+Prior: Version change: 1.48.2 → 1.49.0
 Bump rationale: MINOR — material scope change: 044 requires a code review before a brownfield
   target's first run. No status changed.
 Changes this revision (owner go-ahead 2026-12-06):
@@ -3525,6 +3537,16 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   - **an operator-side skill (optional, open question 3)** that reads the report and drafts the doc or
     planning diff as a local patch for the owner to review and commit through the normal planning PR. It
     never calls forge's approval commands and never decides a lesson;
+  - **a "Chalkeus defect" destination:** a candidate whose cause is Chalkeus's own failure code
+    (`bad_frame`, `no_result`, `grader_error`) or the diagnosis `unknown_reason` gets the
+    destination "Chalkeus defect" and is shown after one run (a defect seen once is worth
+    reporting), not after N. Forge prints an issue draft for the Chalkeus repository and the
+    `gh issue create` command; it never files it (the Scope (out) rule on opening issues stands).
+    The draft is safe text only: the failure code, the step, the Chalkeus version and commit, and
+    counts; never hidden-test names or output, file contents, or the target's name unless the
+    operator adds it (a private target must never be named). The operator searches the Chalkeus
+    repository's open and closed issues for the same code and step, then files the issue after
+    approving its full text, or links the existing one; the decision goes in the ledger;
   - **status line:** `forge status` and the tracking issue's closing note may show "N candidate lessons
     for this target" (a count, no text), so the report is found;
   - docs: `docs/strategies.md` §1 to 2 point at the report; `docs/operator-guide.md` section 10.
@@ -3545,6 +3567,10 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   reasons), 036 (`doctor --measure` is the lesson for a known environment need), 042 (a crash pattern),
   044 (the audit's findings are another candidate source) and 035 (hidden-test output in evidence, planned). Depends on none of the
   drafts.
+  **Chalkeus-defect destination (added 2026-12-06, owner):** after documcp 004's `author prove`
+  failed with `bad_frame` (the grader's result could not be read; suspected log rotation of a
+  large grader log), the owner asked that runs which hit Chalkeus's own defects or unsupported
+  cases lead to an issue on Chalkeus, not only to target or docs changes.
 
 ### 048 — reset-fixture reopens item issues closed by earlier runs  [status: planned]
 
@@ -3779,4 +3805,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.49.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
+**Version**: 1.50.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
