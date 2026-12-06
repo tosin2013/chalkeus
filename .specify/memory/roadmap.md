@@ -1,7 +1,19 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.48.1 → 1.48.2 (this revision)
+Version change: 1.48.2 → 1.49.0 (this revision)
+Bump rationale: MINOR — material scope change: 044 requires a code review before a brownfield
+  target's first run. No status changed.
+Changes this revision (owner go-ahead 2026-12-06):
+  - 044: Scope (in) adds "code review before the first run (required for a brownfield target)":
+    a GitHub review tool the repository already uses first, else a Chalkeus review skill run by an
+    OpenCode agent after owner approval and a spend cap; findings go through the hard-stop rule;
+    the reviewer never sees hidden tests; advisory only. Notes record why, and the first live
+    check (documcp, compared with its hand onboarding).
+Specs affected: 044
+Open questions added/resolved: none
+
+Prior: Version change: 1.48.1 → 1.48.2
 Bump rationale: PATCH — wording: tracking-issue links on items that had none. No scope or status changed.
 Changes this revision (owner go-ahead 2026-12-04, from /speckit.spec-status.issues track planned,in-progress):
   - 005: notes link Issue #267, its new tracking issue (M4 OpenShift and remote clusters).
@@ -3204,6 +3216,20 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   - **safe text:** draft bodies are built only from allow-listed fields, then pass the 035 privacy
     check and the audit's secret scan (documcp F20: the `sk-` pattern matched "ri**sk-**assessment"
     in a run folder file; #216 made prefixes start a word, and drafts use that fixed scan);
+  - **code review before the first run (required for a brownfield target):** onboarding is not
+    complete until the target's current default branch has a recorded code review and every
+    finding from it is covered under the hard-stop rule (a linked `Issue #N`, or a Scope (out)
+    record). The review is its own approved step after the report; the report itself still makes
+    no model call. Two sources, in this order: (1) **a review tool the repository already uses:**
+    if a GitHub code-review app or check (for example CodeRabbit or GitHub's Copilot review) is
+    installed on the target, onboard detects it and uses its review, prompted on a PR the owner
+    opens or picks, and records the source (the app's name and the PR or check URL); (2)
+    **otherwise, a Chalkeus review skill:** a review agent (OpenCode, in the cluster) gets a review
+    skill shipped with Chalkeus and a read-only copy of the target's default branch, runs only
+    after the owner approves the step and its spend cap, and writes its findings in the audit's
+    finding format (stable id, `path:line`, proposed roadmap item, issue draft). The reviewer
+    never sees the companion, hidden tests, references or proofs. A review advises: it never
+    replaces readiness or grading, and Chalkeus never applies its suggestions;
   - docs: a brownfield walkthrough (order: doctor, `--measure`, `debt`, `onboard`, approve
     each finding issue, one planning PR that records every new `Issue #N` and any Scope (out)
     record, onboard rerun to zero unknowns, then workers) in `docs/targets.md` and
@@ -3255,6 +3281,11 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   Chalkeus runs (with no marker on finding issues, a label is the only handle; the skill reads
   labels already). Nothing is filed until he decides. The earlier idea of asking for a lowercase
   or configurable link form is not needed for Chalkeus's own roadmap.
+  **Code-review requirement (added 2026-12-06, owner):** while onboarding documcp on a Mac, the
+  owner asked for a code review before any brownfield integration; it need not be CodeRabbit
+  (Scope (in), "code review before the first run"). First live check once 044 is built: run the
+  audit against documcp, at a commit from before its forge-built changes if needed, and compare
+  its findings with the hand onboarding (`specs/026-slice-runs/evidence/documcp-onboarding.md`).
 
 
 ### 045 — Rework from review: one approved, isolated attempt that answers the owner's review of a draft PR  [status: planned]
@@ -3748,4 +3779,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.48.2 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-04
+**Version**: 1.49.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
