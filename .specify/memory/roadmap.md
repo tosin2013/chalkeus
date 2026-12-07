@@ -1,7 +1,17 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.50.0 → 1.50.1 (this revision)
+Version change: 1.50.1 → 1.50.2 (this revision)
+Bump rationale: PATCH — wording: 044's walkthrough order names the code review step added in
+  1.49.0. No scope or status changed.
+Changes this revision (owner go-ahead 2026-12-06):
+  - 044: the docs bullet's walkthrough order adds "code review" between `onboard` and approving
+    finding issues. docs/targets.md gains a by-hand "Review the code before you plan" step
+    until 044 is built.
+Specs affected: 044
+Open questions added/resolved: none
+
+Prior: Version change: 1.50.0 → 1.50.1
 Bump rationale: PATCH — wording: 041's notes link two new bug issues. No scope or status changed.
 Changes this revision (owner go-ahead 2026-12-06):
   - 041: notes link Issue #298 (an oversize grader result is reported as bad_frame) and
@@ -3251,8 +3261,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
     finding format (stable id, `path:line`, proposed roadmap item, issue draft). The reviewer
     never sees the companion, hidden tests, references or proofs. A review advises: it never
     replaces readiness or grading, and Chalkeus never applies its suggestions;
-  - docs: a brownfield walkthrough (order: doctor, `--measure`, `debt`, `onboard`, approve
-    each finding issue, one planning PR that records every new `Issue #N` and any Scope (out)
+  - docs: a brownfield walkthrough (order: doctor, `--measure`, `debt`, `onboard`, code review,
+    approve each finding issue, one planning PR that records every new `Issue #N` and any Scope (out)
     record, onboard rerun to zero unknowns, then workers) in `docs/targets.md` and
     `docs/strategies.md`, and a note in `docs/github-loop.md` on who writes which issues;
   - a guard test that no pilot, author or grader image installs the spec-status extension or
@@ -3814,4 +3824,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.50.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
+**Version**: 1.50.2 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
