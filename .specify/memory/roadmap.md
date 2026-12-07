@@ -1,7 +1,18 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.51.0 → 1.51.1 (this revision)
+Version change: 1.51.1 → 1.51.2 (this revision)
+Bump rationale: PATCH — notes only: 041 and 011 record the safe item-event schema (JSONL in
+  laptop mode, conditions and Kubernetes Events in cluster mode).
+Changes this revision (owner go-ahead 2026-12-07):
+  - 041: Notes: the cause line and "fix in" field form a safe item-event schema, also appended
+    to a local JSONL log.
+  - 011: Notes: in cluster mode those events are the resource's conditions and Kubernetes
+    Events, with RBAC keeping the author independent.
+Specs affected: 041, 011
+Open questions added/resolved: none
+
+Prior: Version change: 1.51.0 → 1.51.1
 Bump rationale: PATCH — wording in 041 from CodeRabbit's review of PR #304.
 Changes this revision (owner go-ahead 2026-12-06):
   - 041: the safe cause line is safe for the owner's terminal and 007's events; committed
@@ -1689,6 +1700,11 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   operator-side target profiles (`targets/<name>.env`: repository, branch, toolchain, install
   and test commands, registry hosts, companion repository and path, test paths), so a target is
   configured the same way in both modes and the repository still declares nothing.
+  **Item events in cluster mode (owner idea 2026-12-07):** the run or item resource carries
+  041's safe item events as `.status.conditions` and Kubernetes Events (laptop mode keeps them in
+  a local JSONL log), and the important ones also go to the item's GitHub tracking issue. RBAC
+  keeps the author Job from reading a run's status or the reference, so the test author stays
+  independent; 007's exports and 040's watchers read the same events.
 
 ### 012 — Working with an agent: pilot skill and harness approvals  [status: verified]
 
@@ -3038,6 +3054,11 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   Sources: SWE-bench Verified (OpenAI); SWT-bench (arXiv 2406.12952); "Solving code review at
   Anthropic" (2026-10-15); "When to use multi-agent systems" (Anthropic, 2026-01-23); Paradigm 3,
   "Swarms" (2026-11-24).
+  **Safe item events (owner idea 2026-12-07):** the safe cause line and the "fix in" field are
+  designed as one safe item-event schema (code, verdict, fix in, a file label, line numbers; never
+  test or reference content), so commands can also append each one to a local JSONL log outside
+  the repository (laptop mode). The aim is to stop the owner relaying results between the run
+  session and the test-author session; 011, 007 and 040 reuse the same events.
 
 ### 042 — Crash recovery: no duplicate PRs after a retry, resume a crashed run  [status: planned]
 
@@ -3900,4 +3921,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.51.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
+**Version**: 1.51.2 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-07
