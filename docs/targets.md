@@ -65,6 +65,22 @@ Forge proposes; you act on GitHub yourself:
 4. **Turn each `needs code changes` PR you want into a dependency item** (next section), or close
    it.
 
+### Review the code before you plan
+
+Before the first item of an existing repository, get a code review of its default branch:
+
+- **Who reviews:** the repository's own review tool if it has one (for example CodeRabbit), or an
+  agent session asked to look at three things: the code's structure, the test stack against your
+  cluster's capacity (how long one run of the test command takes and how much it prints), and the
+  dependencies.
+- **What you do with it:** turn each finding into an issue on the target and link it from the
+  target's roadmap as `Issue #N`, or record it under an item's Scope (out). A finding that needs a
+  refactor becomes an item that the others depend on, so workers build on the new shape instead
+  of working around the old one.
+- **What the reviewer never gets:** the companion, the hidden tests, references or proofs.
+
+Roadmap item 044 makes this a step of `forge onboard`. Until then, do it by hand.
+
 ### A dependency upgrade as an item
 
 A major bump (zod 3 → 4, for example) breaks code. A **dependency item** takes the bump exactly as
