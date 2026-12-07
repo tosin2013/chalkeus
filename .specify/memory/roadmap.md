@@ -1,7 +1,17 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.50.1 → 1.50.2 (this revision)
+Version change: 1.50.2 → 1.50.3 (this revision)
+Bump rationale: PATCH — clarification: 044's code review names what it covers (structure,
+  measured sizing, dependencies). No scope or status changed.
+Changes this revision (owner go-ahead 2026-12-06):
+  - 044: the code-review bullet spells out structure, sizing (one measured test run on the
+    grader budget: time, peak memory, output, worker count, missing tools) and dependencies.
+    Notes add documcp's hand review as the worked example.
+Specs affected: 044
+Open questions added/resolved: none
+
+Prior: Version change: 1.50.1 → 1.50.2
 Bump rationale: PATCH — wording: 044's walkthrough order names the code review step added in
   1.49.0. No scope or status changed.
 Changes this revision (owner go-ahead 2026-12-06):
@@ -3251,7 +3261,11 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
     complete until the target's current default branch has a recorded code review and every
     finding from it is covered under the hard-stop rule (a linked `Issue #N`, or a Scope (out)
     record). The review is its own approved step after the report; the report itself still makes
-    no model call. Two sources, in this order: (1) **a review tool the repository already uses:**
+    no model call. It covers three things: **structure** (where one change has to touch many
+    files); **sizing**, measured, not guessed: one run of the test command on the target's grader
+    budget, recording its time, peak memory, output volume and worker count against the grader's
+    CPU and memory, and what the tests need that the toolchain image lacks (git, compilers,
+    network); and **dependencies** (unused or native packages, the audit state, bot PRs). Two sources, in this order: (1) **a review tool the repository already uses:**
     if a GitHub code-review app or check (for example CodeRabbit or GitHub's Copilot review) is
     installed on the target, onboard detects it and uses its review, prompted on a PR the owner
     opens or picks, and records the source (the app's name and the PR or check URL); (2)
@@ -3317,6 +3331,13 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   (Scope (in), "code review before the first run"). First live check once 044 is built: run the
   audit against documcp, at a commit from before its forge-built changes if needed, and compare
   its findings with the hand onboarding (`specs/026-slice-runs/evidence/documcp-onboarding.md`).
+  **Worked example for the review (2026-12-06):** a hand review of documcp at `9f052a0`
+  (structure, tests and CI, dependencies) found what sizing would have caught before any proof:
+  a full run takes about 50 s and prints about 305 KB in a 3.5 CPU / 4 GiB container; jest has no
+  `maxWorkers`, so it sizes its pool from the 14 cores it sees, not the pod's quota; one test
+  needs git, which the node24 toolchain image lacks; tests write into the working tree; and four
+  proof runs of that output reach the 512 KiB result limit (Issue #299). These are cases the
+  review's acceptance should catch.
 
 
 ### 045 — Rework from review: one approved, isolated attempt that answers the owner's review of a draft PR  [status: planned]
@@ -3824,4 +3845,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.50.2 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
+**Version**: 1.50.3 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
