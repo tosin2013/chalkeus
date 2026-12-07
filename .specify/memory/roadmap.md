@@ -1,7 +1,17 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.50.4 → 1.51.0 (this revision)
+Version change: 1.51.0 → 1.51.1 (this revision)
+Bump rationale: PATCH — wording in 041 from CodeRabbit's review of PR #304.
+Changes this revision (owner go-ahead 2026-12-06):
+  - 041: the safe cause line is safe for the owner's terminal and 007's events; committed
+    evidence leaves out the hidden file's path (035).
+  - 041: the pre-check adds a load check, since a compile check doesn't catch failures while
+    imported modules load.
+Specs affected: 041
+Open questions added/resolved: none
+
+Prior: Version change: 1.50.4 → 1.51.0
 Bump rationale: MINOR — scope added to 041 (a does_not_load result, a safe cause line, a
   "fix in" field, a compile pre-check); 007 gains a note on emitting them. No status changed.
 Changes this revision (owner go-ahead 2026-12-06):
@@ -3003,13 +3013,16 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
     - a **safe cause line**: the file path, line numbers and the error code (for example
       `TS18048 at :39, :40`), never the test's source or messages. It's printed first in the
       owner's terminal, so the problem is clear on the laptop without reading hidden-test output,
-      and it's safe for evidence and for 007's events;
+      and it's safe for that terminal and for 007's events. Committed evidence leaves out the
+      hidden file's path (035);
     - a **"fix in"** field on each failed check: the companion (hidden tests or reference), the
       target (a red base, missing tools), Chalkeus (through 047's "Chalkeus defect" path) or an
       owner decision;
-    - a **pre-check** in `doctor` and before `prove` that compiles the hidden files against the
-      base (for TypeScript, `tsc --noEmit`), so a file that can't load is caught in seconds, not
-      after a proof run.
+    - a **pre-check** in `doctor` and before `prove`, against the base: a compile check (for
+      TypeScript, `tsc --noEmit`) catches compile errors, and a load check (the runner collects the
+      hidden files without running a test; for jest, a run whose name filter matches no test)
+      catches failures while imported modules load. So a file that can't load is caught in
+      seconds, not after a proof run.
 - **Scope (out):** mutation testing and patch-coverage scores (later, if loose tests show up);
   multi-agent swarms for drafting (Paradigm 3, 2026-11-24: teams lost to one agent at a matched
   budget in 54 of 70 comparisons); showing hidden-test failure output (040).
@@ -3887,4 +3900,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.51.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
+**Version**: 1.51.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
