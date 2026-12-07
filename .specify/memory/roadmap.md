@@ -1,7 +1,17 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.50.3 → 1.50.4 (this revision)
+Version change: 1.50.4 → 1.51.0 (this revision)
+Bump rationale: MINOR — scope added to 041 (a does_not_load result, a safe cause line, a
+  "fix in" field, a compile pre-check); 007 gains a note on emitting them. No status changed.
+Changes this revision (owner go-ahead 2026-12-06):
+  - 041: Scope (in) adds why a file failed and where the fix belongs, without showing the test;
+    Notes add documcp 004's uncompilable hidden file as the example.
+  - 007: Notes: emits 041's per-file result and "fix in" field as events, cause line only.
+Specs affected: 041, 007
+Open questions added/resolved: none
+
+Prior: Version change: 1.50.3 → 1.50.4
 Bump rationale: PATCH — clarification: 044's review also reports the target's CI state
   (forge test command red on the base = blocker; other red checks = known red). No scope or
   status changed.
@@ -1566,7 +1576,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 002
 - **Governed by:** C-10
 - **Addresses:** constitution Security & Isolation Constraints (telemetry); docs/prd.md N4
-- **Notes:** Issue #268 (tracking issue). Proposed in the 003 Kelos review; closes Q6 (owner decision 2026-11-13).
+- **Notes:** Issue #268 (tracking issue). Proposed in the 003 Kelos review; closes Q6 (owner decision 2026-11-13). It emits 041's per-file result (including `does_not_load`) and its "fix in" field as events, with the safe cause line only, never test content (owner decision 2026-12-06).
 
 ### 008 — More harnesses (Claude Code, Codex)  [status: planned]
 
@@ -2987,13 +2997,26 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   - **Author eval set** (code-review practice: incidents become a daily eval): documcp 001 US2 and
     004 become cases; a change to the author's prompt, model or checks is kept only if the set's
     score does not drop.
+  - **Why a file failed, and where the fix belongs, without showing the test:**
+    - a per-file result **`does_not_load`** (the runner collected no tests: a compile or import
+      error), on the base and on the reference, separate from `fails_on_reference`;
+    - a **safe cause line**: the file path, line numbers and the error code (for example
+      `TS18048 at :39, :40`), never the test's source or messages. It's printed first in the
+      owner's terminal, so the problem is clear on the laptop without reading hidden-test output,
+      and it's safe for evidence and for 007's events;
+    - a **"fix in"** field on each failed check: the companion (hidden tests or reference), the
+      target (a red base, missing tools), Chalkeus (through 047's "Chalkeus defect" path) or an
+      owner decision;
+    - a **pre-check** in `doctor` and before `prove` that compiles the hidden files against the
+      base (for TypeScript, `tsc --noEmit`), so a file that can't load is caught in seconds, not
+      after a proof run.
 - **Scope (out):** mutation testing and patch-coverage scores (later, if loose tests show up);
   multi-agent swarms for drafting (Paradigm 3, 2026-11-24: teams lost to one agent at a matched
   budget in 54 of 70 comparisons); showing hidden-test failure output (040).
 - **Depends on:** 014, 024
 - **Governed by:** C-12, C-14
 - **Spec dir:** specs/041-proven-hidden-tests/
-- **Notes:** Issue #285 (tracking issue). Issue #298 (an oversize grader result is reported as bad_frame) and Issue #299 (the reference check can't prove a large suite: its result exceeds the 512 KiB frame limit), both found 2026-12-06 proving documcp 004. Added 2026-11-28 (owner), after three attempts in a row (documcp 001 US2 twice, 004
+- **Notes:** Issue #285 (tracking issue). Issue #298 (an oversize grader result is reported as bad_frame) and Issue #299 (the reference check can't prove a large suite: its result exceeds the 512 KiB frame limit), both found 2026-12-06 proving documcp 004. Load-status example (documcp 004, 2026-12-06): after the sizing fixes the proof ran cleanly (8 KB of output), and all four runs showed 0 tests collected, from three type errors in the hidden file (TS18048 at :39 and :40, TS2345 at :80); it was reported only as `fails_on_reference`, and the fix belongs in the companion. Added 2026-11-28 (owner), after three attempts in a row (documcp 001 US2 twice, 004
   attempt 2) passed G1–G4 and failed G5 with the output withheld; 004 attempt 2 matched the spec's
   research helper exactly and reproduced all 52 tool schemas of the contract, so the tests are
   the suspect (the owner's local check decides). The author's check today only proves the tests
@@ -3864,4 +3887,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.50.4 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
+**Version**: 1.51.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
