@@ -1,7 +1,16 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.50.2 → 1.50.3 (this revision)
+Version change: 1.50.3 → 1.50.4 (this revision)
+Bump rationale: PATCH — clarification: 044's review also reports the target's CI state
+  (forge test command red on the base = blocker; other red checks = known red). No scope or
+  status changed.
+Changes this revision (owner go-ahead 2026-12-06):
+  - 044: the review reports CI state in two parts; Notes add documcp as the example.
+Specs affected: 044
+Open questions added/resolved: none
+
+Prior: Version change: 1.50.2 → 1.50.3
 Bump rationale: PATCH — clarification: 044's code review names what it covers (structure,
   measured sizing, dependencies). No scope or status changed.
 Changes this revision (owner go-ahead 2026-12-06):
@@ -3265,7 +3274,13 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
     files); **sizing**, measured, not guessed: one run of the test command on the target's grader
     budget, recording its time, peak memory, output volume and worker count against the grader's
     CPU and memory, and what the tests need that the toolchain image lacks (git, compilers,
-    network); and **dependencies** (unused or native packages, the audit state, bot PRs). Two sources, in this order: (1) **a review tool the repository already uses:**
+    network); and **dependencies** (unused or native packages, the audit state, bot PRs). It
+    also reports the target's **CI state** in two parts: (a) the forge test command red on the
+    base, in the toolchain image and offline, is a **blocker** to fix first, because the baseline
+    needs the visible tests to pass (a dependency item excepted: tests the approved bump breaks
+    are its work); (b) other checks red on the default branch (security audit, deploy, release
+    jobs) are **not blockers**: each is listed as known red with the item that fixes it, so a red
+    check on a forge PR isn't misread. Two sources, in this order: (1) **a review tool the repository already uses:**
     if a GitHub code-review app or check (for example CodeRabbit or GitHub's Copilot review) is
     installed on the target, onboard detects it and uses its review, prompted on a PR the owner
     opens or picks, and records the source (the app's name and the PR or check URL); (2)
@@ -3338,6 +3353,10 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   needs git, which the node24 toolchain image lacks; tests write into the working tree; and four
   proof runs of that output reach the 512 KiB result limit (Issue #299). These are cases the
   review's acceptance should catch.
+  **CI state example (documcp, 2026-12-06):** the one blocker is a test that needs git, which
+  fails in the node24 image, so a forge baseline would fail its visible tests (G4) for every
+  item. Known red, not blockers: Security Audit on `main` (the zod and cross-spawn advisories,
+  fixed by documcp's 004) and deploy (cause not checked).
 
 
 ### 045 — Rework from review: one approved, isolated attempt that answers the owner's review of a draft PR  [status: planned]
@@ -3845,4 +3864,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.50.3 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
+**Version**: 1.50.4 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
