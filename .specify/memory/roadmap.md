@@ -1,7 +1,16 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.49.0 → 1.50.0 (this revision)
+Version change: 1.50.0 → 1.50.1 (this revision)
+Bump rationale: PATCH — wording: 041's notes link two new bug issues. No scope or status changed.
+Changes this revision (owner go-ahead 2026-12-06):
+  - 041: notes link Issue #298 (an oversize grader result is reported as bad_frame) and
+    Issue #299 (a large suite's reference-check result exceeds the 512 KiB frame limit), both
+    found proving documcp 004.
+Specs affected: 041
+Open questions added/resolved: none
+
+Prior: Version change: 1.49.0 → 1.50.0
 Bump rationale: MINOR — material scope change: 047 gains a "Chalkeus defect" destination. No
   status changed.
 Changes this revision (owner go-ahead 2026-12-06):
@@ -2955,7 +2964,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 014, 024
 - **Governed by:** C-12, C-14
 - **Spec dir:** specs/041-proven-hidden-tests/
-- **Notes:** Issue #285 (tracking issue). Added 2026-11-28 (owner), after three attempts in a row (documcp 001 US2 twice, 004
+- **Notes:** Issue #285 (tracking issue). Issue #298 (an oversize grader result is reported as bad_frame) and Issue #299 (the reference check can't prove a large suite: its result exceeds the 512 KiB frame limit), both found 2026-12-06 proving documcp 004. Added 2026-11-28 (owner), after three attempts in a row (documcp 001 US2 twice, 004
   attempt 2) passed G1–G4 and failed G5 with the output withheld; 004 attempt 2 matched the spec's
   research helper exactly and reproduced all 52 tool schemas of the contract, so the tests are
   the suspect (the owner's local check decides). The author's check today only proves the tests
@@ -3805,4 +3814,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.50.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
+**Version**: 1.50.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-06
