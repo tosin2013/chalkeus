@@ -78,8 +78,16 @@ Before the first item of an existing repository, get a code review of its defaul
   refactor becomes an item that the others depend on, so workers build on the new shape instead
   of working around the old one.
 - **What the reviewer never gets:** the companion, the hidden tests, references or proofs.
+- **Size the test command before the first proof:** run it once in the target's toolchain image
+  with the grader's CPU and memory (for example `docker run --cpus=3.5 -m 4g …`) and note how long
+  it takes, how much it prints, and whether it needs anything the image lacks (git, a compiler,
+  the network). Then set `FORGE_TEST_COMMAND` and `FORGE_HIDDEN_TEST_COMMAND` from what you saw:
+  for jest, pin the workers (`--maxWorkers=2`), because jest sizes its pool from the cores it sees,
+  not the pod's limit. A reference check runs the command several times, and its result has to
+  stay under 512 KiB.
 
 Roadmap item 044 makes this a step of `forge onboard`. Until then, do it by hand.
+[Case study: reviewing documcp](case-study-documcp-review.md) shows one review and what it found.
 
 ### A dependency upgrade as an item
 
