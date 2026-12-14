@@ -10,7 +10,9 @@ Changes this revision (owner decision 2026-12-14):
     model and the human can pick another from the list; doctor checks each listed model
     against OpenCode's public catalogue (tool calls, deprecated, missing, the worker's OpenCode).
     The worker gets only its model's provider key. `forge models` prints each model's results
-    across runs (facts only, no ranking) for the owner's research. No dependency.
+    across runs (facts only, no ranking) for the owner's research; `forge models --available`
+    lists the configured providers' models from the catalogue (`--new` for new ones). No
+    dependency.
   - 020: the per-target list, the per-attempt model, the retry choice and the catalogue checks
     move to 052; 020 keeps prices, usage by model, subscription allowances as budgets and the
     pause before work it can't finish (with 009 and 043). Writing a catalogue model's entry
@@ -3956,7 +3958,13 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
     failed and how often, minutes, tokens and, where reported, cost. It is for the owner to
     compare a new model against earlier ones on their own work; it writes nothing, uploads
     nothing, holds no code, test names or hidden-test output, and gives no score or ranking
-    (C-16). A private target's rows appear only when that target is asked for by name.
+    (C-16). A private target's rows appear only when that target is asked for by name;
+  - **listing what could be used:** `./chalkeus forge models --available [--provider <p>]`
+    lists the models of each configured provider from OpenCode's catalogue, with: tool calls,
+    context size, free or contributor, release date, deprecated, whether the worker's OpenCode
+    knows it, and which targets list it; `--new` shows only models released (or first seen)
+    since the last listing. It suggests nothing and adds nothing to a target: putting a model in
+    `FORGE_MODELS` stays the owner's edit (C-07).
 - **Scope (out):** prices, allowances and budgets (020, with 009 and 043); a score, ranking or
   recommended model (C-16); sending results to a model provider or anywhere else;
   automatic model choice the human didn't see (C-12); a model the target didn't list (C-07);
