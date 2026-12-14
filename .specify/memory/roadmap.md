@@ -1,7 +1,22 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.54.0 → 1.54.1 (this revision)
+Version change: 1.54.1 → 1.55.0 (this revision)
+Bump rationale: MINOR — a new planned spec, 052 (model profiles per target and per attempt),
+  split out of 020, and a scope change to 020.
+Changes this revision (owner decision 2026-12-14):
+  - 052 added [planned]: a target lists the models it may use (FORGE_MODELS), from one or
+    more providers; the mode names the model of each attempt; the retry approval shows the next
+    model and the human can pick another from the list; doctor checks each listed model
+    against OpenCode's public catalogue (tool calls, deprecated, missing, the worker's OpenCode).
+    The worker gets only its model's provider key. No dependency.
+  - 020: the per-target list, the per-attempt model, the retry choice and the catalogue checks
+    move to 052; 020 keeps prices, usage by model, subscription allowances as budgets and the
+    pause before work it can't finish (with 009 and 043).
+Specs affected: 052 (new), 020
+Open questions added/resolved: none
+
+Prior: Version change: 1.54.0 → 1.54.1
 Bump rationale: PATCH — status transition: 051 planned → in-progress, with its Spec dir.
 Changes this revision (owner go-ahead 2026-12-14):
   - 051 → in-progress: spec, plan and tasks in specs/051-informed-retries; implementation merged
@@ -2168,6 +2183,11 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Scope (in):** model profiles in `pilot.env` (each a provider, model and key file); a
   per-attempt profile in the mode; usage in evidence and `pilot status`; subscription limits as
   token budgets; integration with 009's budget check and 007's telemetry.
+  **Moved to 052 (owner, 2026-12-14, roadmap 1.55.0):** the per-target model list, the model
+  per attempt in the mode, the retry approval's model choice and doctor's catalogue checks
+  (tool calls, deprecated, missing) are built by 052, which has no dependency. 020 keeps prices
+  and usage by model, subscription allowances as budgets, the pause before work it can't
+  finish, and the price-based cap with 043; it builds on 052's profiles.
   **Added 2026-12-14 (owner): catalogue awareness.** Forge reads OpenCode's public model
   catalogue (`models.opencode.ai`) to check and price the owner's profiles:
   - a target profile names the profiles it may use, in order (`FORGE_MODELS`, overriding
@@ -3891,6 +3911,52 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   same idea to build workers. Related: 033 (diagnosis signals, reused as the summary's
   wording), 045 (rework from a draft), 047 (lessons across runs), 043 (usage on every exit).
 
+### 052 — Model profiles: a model list per target, a model per attempt, the choice at each retry  [status: planned]
+
+- **Description:** Every run of every target uses one model today (`FORGE_MODEL` in forge.env),
+  so trying another model for one target means switching all of them, the private target
+  included, by hand. This item lets each target list the models it may use and lets the human
+  pick one per attempt, at the mode approval and at each retry, from that list only. It is the
+  part of 020 that needs no budget work (split out on 2026-12-14); 020 adds prices and
+  allowances on top.
+- **Outcome:** a target profile can set `FORGE_MODELS=<provider>/<model>,…` (first is the
+  default; forge.env's `FORGE_MODEL` stays the default for targets without a list). The mode the
+  human approves names the model of attempt 1; the retry approval shows the model the retry
+  will use (by default the next one in the list) next to 051's failure summary, and the human
+  can keep it or pick another model from the list. The evidence records the model of every
+  attempt. `forge doctor --target <t>` checks every listed model: its provider is configured
+  (key and model host), it can call tools, and it is not deprecated, from OpenCode's public
+  catalogue (`models.opencode.ai`); a model the worker's OpenCode release doesn't know is named
+  as such. A run with a model whose provider isn't configured is refused before any worker
+  starts.
+- **Scope (in):**
+  - several providers in the operator's OpenCode config: `forge import-opencode` adds a
+    provider (with its key file) next to the existing ones instead of refusing, and each
+    provider's model host joins `FORGE_MODEL_EGRESS_HOSTS`;
+  - the worker of an attempt gets only its model's provider in its `opencode.json` and only
+    that provider's key (P04 keeps checking the worker holds nothing else);
+  - the attempt's model in the mode, at the retry approval (terminal, harness and GitHub
+    `/approve retry`, with an optional model), in `forge status` and in the evidence; the
+    audit checks every attempt used a model of its target's list;
+  - doctor's catalogue checks (fetched by the operator's forge, never by the worker;
+    `OPENCODE_DISABLE_MODELS_FETCH` stays), and the worker image's OpenCode model list;
+  - free and `-contributor` models stay opt-in per target (`FORGE_ALLOW_FREE_MODELS`) and are
+    refused for a target whose profile forbids them;
+  - the test author's model (`FORGE_AUTHOR_MODEL`, 041) may come from any configured provider.
+- **Scope (out):** prices, cost by model, allowances and budgets (020, with 009 and 043);
+  automatic model choice the human didn't see (C-12); a model the target didn't list (C-07);
+  writing a catalogue model's entry into the worker's config for a model its OpenCode doesn't
+  know (020); ranking models by quality (C-16); switching models inside an attempt.
+- **Depends on:** none
+- **Governed by:** C-02, C-07, C-12, C-14, C-16
+- **Notes:** Owner decision 2026-12-14, before documcp 007 US2: US1 passed on
+  `deepseek/deepseek-v4-pro` (run 20261214T202817Z, $1.52) after two failed attempts on the
+  same model; the owner wants to try an OpenCode Go model for documcp without moving every
+  target, and the private target must never get a free or contributor model. Split out of 020
+  (1.55.0), whose dependencies (009, 030, 043) are about money, not model choice. Builds on 041's
+  `FORGE_AUTHOR_MODEL` (one provider today) and 051's retry pause. Related: 039 (OAuth logins),
+  043 (usage on every exit), #313 (per-target caps).
+
 ## Open Questions
 
 - Q1 — Final project name and repo location (new repo vs. inside the spec-status
@@ -4096,4 +4162,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.54.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
+**Version**: 1.55.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
