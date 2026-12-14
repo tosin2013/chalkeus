@@ -1,7 +1,15 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.53.0 → 1.54.0 (this revision)
+Version change: 1.54.0 → 1.54.1 (this revision)
+Bump rationale: PATCH — status transition: 051 planned → in-progress, with its Spec dir.
+Changes this revision (owner go-ahead 2026-12-14):
+  - 051 → in-progress: spec, plan and tasks in specs/051-informed-retries; implementation merged
+    (PR #320; 26 of 28 tasks); open: T027 live retry (owner) and T028 debrief.
+Specs affected: 051
+Open questions added/resolved: none
+
+Prior: Version change: 1.53.0 → 1.54.0
 Bump rationale: MINOR — a new planned spec, 051 (informed retries), and a scope line in 020.
 Changes this revision (owner go-ahead 2026-12-14):
   - 051 added [planned]: a retry's prompt gets a safe failure summary (failed check names, how
@@ -3844,7 +3852,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   039's OAuth logins have no per-token price and run on the token cap (043); 047 may later
   propose list changes from repeated failures, which the owner approves.
 
-### 051 — Informed retries: the next attempt learns why the last one failed  [status: planned]
+### 051 — Informed retries: the next attempt learns why the last one failed  [status: in-progress]
 
 - **Description:** Today a retry starts from the same prompt as the attempt before it: the
   diagnosis goes to the human at the pause, never to the next worker, so a retry is a fresh draw
@@ -3867,6 +3875,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   without the human's yes (C-12); a model the target didn't list (020, C-07); carrying the
   previous attempt's code forward (that is 045's rework, from an open draft PR); judging model
   quality (C-16).
+- **Spec dir:** `specs/051-informed-retries`
 - **Governed by:** C-02, C-07, C-12, C-14, C-16
 - **Notes:** Owner decision 2026-12-14, from documcp 007 US1 run 20261214T165152Z: attempt 1
   ($1.64, 34 min) passed 92 of 93 suites and failed on one test it wrote itself (a child
@@ -4087,4 +4096,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.54.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
+**Version**: 1.54.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
