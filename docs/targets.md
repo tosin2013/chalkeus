@@ -387,6 +387,20 @@ FORGE_GITHUB_ISSUES=off
   question shows you the exact text first ([strategies: informed retries](strategies.md#informed-retries)).
   Set `FORGE_RETRY_FEEDBACK=off` to give retries the same prompt as the first attempt; a run
   keeps the setting it started with.
+- **A model list per target** (052). `FORGE_MODELS=opencode-go/glm-5.4,deepseek/deepseek-v4-pro`
+  lists the models this target's workers may use, in order: attempt 1 uses the first, and the
+  retry question shows the next one ("The retry will use …"). Approve as is, or pick another
+  listed model with `./chalkeus forge approve --run <id> retry --model <model>` (on GitHub:
+  `/approve retry model=<model>`); a model that isn't listed is refused. Without a list, every
+  attempt uses forge.env's `FORGE_MODEL`, as before. Each model's provider must be configured
+  ([providers: several providers](providers.md#several-providers)); a run is refused before any
+  worker starts when one isn't, or when a listed model is free or contributor without
+  `FORGE_ALLOW_FREE_MODELS=on`, can't call tools, or isn't in OpenCode's catalogue for its
+  provider. Each worker gets only its model's provider and key. The audit's AU15 row checks every
+  attempt ran a listed model. `./chalkeus forge doctor --target <name>` checks each listed model.
+- **A private target** (052): `FORGE_PRIVATE=on` means the target never uses a free or
+  contributor model (they may train on requests), even with the opt-in, and its results appear in
+  `./chalkeus forge models` only when you name it with `--target`.
 - **The target repository can't be this one or any target's companion.** The pilot refuses
   with `TARGET_IS_CANARY`.
 
@@ -547,8 +561,9 @@ tests.
   profile (or in `forge.env` for every target) to draft with another model of the worker's
   provider, free or paid; the workers keep `FORGE_MODEL`. For example, workers on
   `opencode-go/beam-free` and the author on `opencode-go/deepseek-v4-pro`. A paid model needs no
-  opt-in; `FORGE_ALLOW_FREE_MODELS=on` is only for free ones. A model from another provider is
-  refused for now (it would need its own key and model host). The draft's evidence and the
+  opt-in; `FORGE_ALLOW_FREE_MODELS=on` is only for free ones. Since 052 the author's model may
+  come from any configured provider ([providers: several providers](providers.md#several-providers)),
+  and its Job gets only that provider's key. The draft's evidence and the
   companion pull request name the model that wrote the tests.
 - `./chalkeus forge doctor --target <name>` shows whether auto-draft is on, and the author's
   model: `author model` is information while drafts use the worker's model, and passes once

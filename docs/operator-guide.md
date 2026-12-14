@@ -659,6 +659,7 @@ it in that spec's `evidence/` folder instead.)
   | AU10 | The mode was confirmed before any worker started |
   | AU11 | Only A/1 had its acceptance details withheld |
   | AU14 | Every retry's prompt carried exactly the previous-attempt summary you saw (runs since 051) |
+  | AU15 | Every attempt ran a model of its target's list, the one recorded for it (runs since 052) |
 
 - **`checks/results.jsonl`:** the live isolation checks (P01–P10, GM01–GM04; item runs add
   P11, P11r, P12 and, when the target declares registries, P06r).

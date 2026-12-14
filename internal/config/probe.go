@@ -38,16 +38,15 @@ func (c *Config) ProbeModelAs(ctx context.Context, as string) (ModelProbe, error
 		return ModelProbe{}, err
 	}
 	model, _ := doc["model"].(string)
-	prov, modelID, _ := strings.Cut(model, "/")
-	if as != "" {
-		ap, aid, _ := strings.Cut(as, "/")
-		if ap != prov {
-			return ModelProbe{Provider: ap}, fmt.Errorf("model %s is not on the worker's provider %s", as, prov)
-		}
-		modelID = aid
+	if as != "" { // 052: any configured provider's model
+		model = as
 	}
-	provs, _ := doc["providers"].(map[string]any)
-	p, _ := provs[prov].(map[string]any)
+	prov, modelID, _ := strings.Cut(model, "/")
+	provs := providersOf(doc)
+	p, ok := provs[prov].(map[string]any)
+	if !ok {
+		return ModelProbe{Provider: prov}, fmt.Errorf("provider %s is not configured", prov)
+	}
 	settings, _ := p["settings"].(map[string]any)
 	base, _ := settings["baseURL"].(string)
 	ref, _ := settings["apiKey"].(string)

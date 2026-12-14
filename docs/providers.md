@@ -87,6 +87,35 @@ opencode auth export | ./chalkeus forge import-opencode --from-login --auth-file
 - Usage is billed against your Go allowance (a 5-hour, a weekly and a monthly limit), not
   per request; see the link above. The pilot's per-attempt cap still applies (below).
 
+## Several providers
+
+A target can use models of another provider than forge.env's `FORGE_MODEL` (052). Add the
+provider next to the one you have, keeping the default model:
+
+```sh
+opencode auth export | ./chalkeus forge import-opencode --from-login --auth-file - --add \
+  --model opencode-go/<model> --base-url https://opencode.ai/inference/go/openai/v1
+```
+
+- `--add` copies the provider and its key file into the worker config beside the others and adds
+  the provider's host to `FORGE_MODEL_EGRESS_HOSTS`; run `./chalkeus forge up` so the model proxy
+  allows it. Adding a provider that is already there needs `--force`, which replaces that
+  provider only.
+- Then list its models in a target's `FORGE_MODELS` ([targets](targets.md)). Every worker gets
+  only the provider of its own model, and only that key.
+- `./chalkeus forge models --available [--provider <id>]` lists each configured provider's models
+  from OpenCode's public catalogue (`models.opencode.ai`): tool calls, context, free or not,
+  release date, status, and which targets list it. `--new` shows only models first seen since the
+  last listing. It never adds a model anywhere: a model joins a target when you edit its profile.
+- Forge fetches the catalogue on your machine and keeps a copy in the config folder's
+  `catalog/`; the worker never fetches it. A run keeps the entries it used in `catalog.json`
+  and writes the model's entry into the worker's config, so a model newer than the worker's
+  OpenCode still runs.
+- `./chalkeus forge models [--target <name>] [--since <date>]` prints each model's results
+  across your runs: attempts, items passed, passes on the first attempt, the grading checks that
+  failed, minutes, tokens and, where reported, cost. Facts only, for your own comparisons; it
+  sends nothing anywhere.
+
 ## Option B: write it by hand
 
 1. Create the directory and the key file:

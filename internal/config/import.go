@@ -249,3 +249,104 @@ func RunImport(src, model, fixtureRepo, root string, force bool, out io.Writer) 
 	fmt.Fprintf(out, "%s: %s (%s left unchanged)\n", base, verdict, pilotEnv)
 	return nil
 }
+
+// RunImportAdd adds the imported provider to the existing worker config instead of replacing it
+// (052 FR-002): the provider and its key file join the others, the default model stays, and the
+// provider's host joins FORGE_MODEL_EGRESS_HOSTS. A provider already there is replaced only
+// with force. Without an existing config it is RunImport.
+func RunImportAdd(src, model, fixtureRepo, root string, force bool, out io.Writer) error {
+	p, err := PlanImport(src, model)
+	if err != nil {
+		return err
+	}
+	d := Dir()
+	dest := filepath.Join(d, "opencode")
+	target := filepath.Join(dest, "opencode.json")
+	if !exists(target) {
+		return RunImport(src, model, fixtureRepo, root, force, out)
+	}
+	raw, err := os.ReadFile(target)
+	if err != nil {
+		return err
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return cerr("%s is not valid JSON: %v", target, err)
+	}
+	prov, _, _ := strings.Cut(p.Model, "/")
+	provs := providersOf(doc)
+	if provs == nil {
+		provs = map[string]any{}
+		doc["providers"] = provs
+	}
+	if _, ok := provs[prov]; ok && !force {
+		return cerr("provider %s is already in %s; pass --force to replace that provider (the others stay)", prov, target)
+	}
+	for _, name := range p.Keys {
+		if err := install("-m", "600", filepath.Join(src, name), filepath.Join(dest, name)); err != nil {
+			return err
+		}
+	}
+	newProvs, _ := p.Doc["providers"].(map[string]any)
+	provs[prov] = newProvs[prov]
+	if _, ok := doc["model"]; !ok {
+		doc["model"] = p.Model
+	}
+	var buf strings.Builder
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(doc)
+	if err := os.WriteFile(target, []byte(buf.String()), 0o600); err != nil {
+		return err
+	}
+	if err := CheckModelDir(dest); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "added provider %s to %s (key files: %s); the default model stays %v\n", prov, dest, strings.Join(p.Keys, ", "), doc["model"])
+	settings := SettingsFile(d)
+	envRaw, err := os.ReadFile(settings)
+	if err != nil {
+		fmt.Fprintf(out, "  no %s: run the import without --add first\n", filepath.Base(settings))
+		return nil
+	}
+	added, body := addHost(string(envRaw), p.Host)
+	if added {
+		if err := os.WriteFile(settings, []byte(body), 0o600); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "  %s: added the provider's host to FORGE_MODEL_EGRESS_HOSTS; run `./chalkeus forge up` so the model proxy allows it\n", filepath.Base(settings))
+	} else {
+		fmt.Fprintf(out, "  %s: FORGE_MODEL_EGRESS_HOSTS already has the provider's host\n", filepath.Base(settings))
+	}
+	fmt.Fprintf(out, "  next: list %s in a target's FORGE_MODELS (docs/targets.md)\n", p.Model)
+	return nil
+}
+
+// addHost adds host to the FORGE_MODEL_EGRESS_HOSTS (or PILOT_MODEL_EGRESS_HOSTS) line of a
+// settings file, keeping every other line; it reports whether it changed anything.
+func addHost(body, host string) (bool, string) {
+	lines := strings.Split(body, "\n")
+	for i, l := range lines {
+		k, v, ok := strings.Cut(l, "=")
+		k = strings.TrimSpace(k)
+		if !ok || (k != "FORGE_MODEL_EGRESS_HOSTS" && k != "PILOT_MODEL_EGRESS_HOSTS") {
+			continue
+		}
+		for _, h := range splitList(v, false) {
+			if h == host {
+				return false, body
+			}
+		}
+		v = strings.TrimSpace(v)
+		if v != "" {
+			v += ","
+		}
+		lines[i] = k + "=" + v + host
+		return true, strings.Join(lines, "\n")
+	}
+	if !strings.HasSuffix(body, "\n") && body != "" {
+		body += "\n"
+	}
+	return true, body + "FORGE_MODEL_EGRESS_HOSTS=" + host + "\n"
+}

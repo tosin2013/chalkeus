@@ -30,7 +30,8 @@ func importOpencodeCmd() *cobra.Command {
 	c.Flags().String("from", "~/.config/opencode", "OpenCode config dir")
 	c.Flags().String("model", "", "<provider>/<model> to use (default: the config's \"model\")")
 	c.Flags().String("fixture-repo", "", "owner/name of your -pilot-fixture repo, written to a new forge.env")
-	c.Flags().Bool("force", false, "replace an existing worker OpenCode config")
+	c.Flags().Bool("force", false, "replace an existing worker OpenCode config (with --add: replace that provider only)")
+	c.Flags().Bool("add", false, "add the provider next to the ones already configured, keeping the default model (052)")
 	c.Flags().Bool("from-login", false, "use your OpenCode login (an API key added with /connect or `opencode auth login`) instead of key files; needs --model")
 	c.Flags().String("auth-file", "", "OpenCode's login file (default: $XDG_DATA_HOME/opencode/auth.json, else ~/.local/share/opencode/auth.json); - reads `opencode auth export` from stdin (OpenCode 2.2+)")
 	c.Flags().String("base-url", "", "with --from-login: the provider's https API endpoint, when OpenCode doesn't know it")
@@ -69,6 +70,7 @@ func approveCmd() *cobra.Command {
 		RunE:      runApprove,
 	}
 	c.Flags().String("run", "", "run id (see `./chalkeus forge status`)")
+	c.Flags().String("model", "", "retry only: the retry's model, one of the run's listed models (052)")
 	_ = c.MarkFlagRequired("run")
 	return c
 }

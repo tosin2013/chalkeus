@@ -33,8 +33,18 @@ func TestAuthorModel(t *testing.T) {
 	if why := c.AuthorModelProblem(Target{AuthorModel: "opencode-go/deepseek-v4-pro"}); why != "" {
 		t.Fatalf("paid author, free worker: %q", why)
 	}
-	if why := c.AuthorModelProblem(Target{AuthorModel: "openai/gpt"}); !strings.Contains(why, "provider openai") || !strings.Contains(why, "opencode-go") {
+	// 052: another provider is allowed once it is configured; here there is no config at all.
+	if why := c.AuthorModelProblem(Target{AuthorModel: "openai/gpt"}); !strings.Contains(why, "FORGE_AUTHOR_MODEL openai/gpt") {
 		t.Fatalf("other provider: %q", why)
+	}
+	c2 := targetCfg(t)
+	twoProviders(t, c2)
+	c2.Values["PILOT_MODEL"] = "deepseek/deepseek-v4-pro"
+	if why := c2.AuthorModelProblem(Target{AuthorModel: "opencode-go/glm-5.4"}); why != "" {
+		t.Fatalf("a configured provider: %q", why)
+	}
+	if why := c2.AuthorModelProblem(Target{AuthorModel: "openai/gpt"}); !strings.Contains(why, "provider openai is not configured") {
+		t.Fatalf("an unconfigured provider: %q", why)
 	}
 }
 
@@ -63,7 +73,7 @@ func TestProbeModelAs(t *testing.T) {
 	if p, err := c.ProbeModelAs(context.Background(), "gw/strong"); err != nil || p.Status != 200 || model != "strong" {
 		t.Fatalf("%+v %v model=%q", p, err, model)
 	}
-	if _, err := c.ProbeModelAs(context.Background(), "other/x"); err == nil || !strings.Contains(err.Error(), "not on the worker's provider gw") {
+	if _, err := c.ProbeModelAs(context.Background(), "other/x"); err == nil || !strings.Contains(err.Error(), "provider other is not configured") {
 		t.Fatalf("other provider: %v", err)
 	}
 }

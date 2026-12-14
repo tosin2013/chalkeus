@@ -1,5 +1,25 @@
 # Release notes
 
+## Model profiles (052)
+
+- **A model list per target.** `FORGE_MODELS` in a target's profile lists the models its
+  workers may use; attempt 1 uses the first. Targets without a list keep forge.env's
+  `FORGE_MODEL` ([targets](targets.md)).
+- **Pick the model at each retry.** The retry question says which model the retry will use (the
+  next in the list) and you can choose another listed one:
+  `./chalkeus forge approve --run <id> retry --model <model>`, or `/approve retry model=<model>` on
+  GitHub. An unlisted model is refused.
+- **Several providers.** `import-opencode --add` adds a provider beside the existing one; each
+  worker (and the test author) gets only its own model's provider and key
+  ([providers: several providers](providers.md#several-providers)).
+- **Checked before the run.** A run is refused before any worker when a listed model's provider
+  isn't configured, it is free without the opt-in (never for `FORGE_PRIVATE=on` targets), it
+  can't call tools, or OpenCode's catalogue doesn't have it. `doctor --target` checks each listed
+  model, and probes its key.
+- **`forge models`**: `--available` lists the providers' models from OpenCode's catalogue
+  (`--new` for new ones); without it, each model's results across your runs, facts only.
+- A new audit row, **AU15**, checks every attempt ran a listed model. Fixture runs and runs started before this release get none.
+
 ## Informed retries (051)
 
 - **A retry is told why the last attempt failed.** When you approve a retry, the next worker's

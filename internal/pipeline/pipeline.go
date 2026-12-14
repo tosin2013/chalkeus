@@ -227,6 +227,12 @@ func (p *P) confirmRetry(run *evidence.Run, task string, n, total int) (bool, st
 		}
 		note += fb
 	}
+	if ml := retryModelLine(run, task, n); ml != "" { // 052 FR-005: the retry's model
+		if note != "" {
+			note += "\n\n"
+		}
+		note += ml
+	}
 	if note != "" {
 		p.say("%s", note)
 		run.State["decision_note"] = map[string]any{"step": "retry", "text": note}
@@ -240,6 +246,14 @@ func (p *P) confirmRetry(run *evidence.Run, task string, n, total int) (bool, st
 	ev := "retry_declined"
 	if ok {
 		ev = "retry_confirmed"
+		if len(runModels(run)) > 0 { // 052: the approval's model, else the default
+			m, _ := run.LastApproval["model"].(string)
+			by := "retry"
+			if m == "" || !listed(run, m) {
+				m, by = nextModel(run, task, n), "default"
+			}
+			setAttemptModel(run, task, n, m, by, ch)
+		}
 	}
 	_ = run.Event("retry", task, n, ev, "")
 	return ok, ch
@@ -340,6 +354,12 @@ func (p *P) runTask(run *evidence.Run, task string, startN int) int {
 				Network: p.Network}
 			if run.Kind() == evidence.KindItem {
 				wd.Item = p.workerItem(run)
+			}
+			if len(runModels(run)) > 0 { // 052: the attempt's model, with only its provider
+				wd.Model = func(task string, n int) (string, *config.ModelEntry) {
+					m := attemptModel(run, task, n)
+					return m, modelEntry(run, m)
+				}
 			}
 			verbose.V(1, "attempt %s/%d: starting the worker", task, n)
 			started := time.Now()

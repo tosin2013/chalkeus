@@ -17,6 +17,7 @@ import (
 	"github.com/tosin2013/chalkeus/internal/author"
 	"github.com/tosin2013/chalkeus/internal/checks"
 	"github.com/tosin2013/chalkeus/internal/cluster"
+	"github.com/tosin2013/chalkeus/internal/catalog"
 	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/fixture"
 	"github.com/tosin2013/chalkeus/internal/gate"
@@ -284,10 +285,24 @@ func authorWatchEnv(e author.Env, p *pipeline.P) (author.WatchEnv, error) {
 	if !p.C.NSExists(cluster.AuthorProxyNS) {
 		return author.WatchEnv{}, Exit(ExitError, "the author proxy %s is missing: run `./chalkeus forge up` first", cluster.AuthorProxyNS)
 	}
+	// 052: the author's Job gets only its model's provider and key, written inside the operator's
+	// 0700 model folder (it lives as long as the watcher) and replaced on each start.
+	authorDir := filepath.Join(p.Cfg.ModelDir, ".author")
+	_ = os.RemoveAll(authorDir)
+	var authorEntry *config.ModelEntry
+	if cat, _, err := catalog.Load(context.Background(), p.Cfg, false); err == nil { // the saved copy
+		if ce, ok := cat.Lookup(p.Cfg.AuthorModel(e.Target)); ok {
+			authorEntry = ce.ConfigEntry()
+		}
+	}
+	authorFiles, err := p.Cfg.WriteAttemptModelDir(p.Cfg.AuthorModel(e.Target), authorEntry, authorDir)
+	if err != nil {
+		return author.WatchEnv{}, Exit(ExitError, "the test author's model config: %v", err)
+	}
 	ck := checks.Deps{L: p.L, C: p.C, Out: io.Discard}
 	je := author.JobEnv{Manifests: p.L.Manifests, Cluster: p.C, Runner: p.Runner, Images: p.Imgs,
 		Model: p.Cfg.AuthorModel(e.Target), SpendCap: p.Cfg.Get("PILOT_SPEND_CAP_USD"), TokenCap: p.Cfg.Get("PILOT_TOKEN_CAP"),
-		ModelFiles: p.Cfg.ModelFiles(), Deadline: images.AuthorDeadline(e.Target), FreeModels: e.Target.FreeModels == "on",
+		ModelFiles: authorFiles, Deadline: images.AuthorDeadline(e.Target), FreeModels: e.Target.FreeModels == "on",
 		Checks: func(ns, draftID string) []author.AuthorCheck {
 			var out []author.AuthorCheck
 			for _, r := range ck.RunAuthorChecks(ns, draftID, p.Imgs) {
