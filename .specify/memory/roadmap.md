@@ -1,7 +1,16 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.54.1 → 1.55.0 (this revision)
+Version change: 1.55.0 → 1.55.1 (this revision)
+Bump rationale: PATCH — status transition: 052 planned → in-progress, with its Spec dir.
+Changes this revision (owner go-ahead 2026-12-14):
+  - 052 → in-progress: spec, plan and tasks in specs/052-model-profiles; implementation in
+    PR #323 (20 of 22 tasks); open: T021 live run (documcp 007 US2 on an OpenCode Go model) and
+    T022 debrief.
+Specs affected: 052
+Open questions added/resolved: none
+
+Prior: Version change: 1.54.1 → 1.55.0
 Bump rationale: MINOR — a new planned spec, 052 (model profiles per target and per attempt),
   split out of 020, and a scope change to 020.
 Changes this revision (owner decision 2026-12-14):
@@ -3916,7 +3925,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   same idea to build workers. Related: 033 (diagnosis signals, reused as the summary's
   wording), 045 (rework from a draft), 047 (lessons across runs), 043 (usage on every exit).
 
-### 052 — Model profiles: a model list per target, a model per attempt, the choice at each retry  [status: planned]
+### 052 — Model profiles: a model list per target, a model per attempt, the choice at each retry  [status: in-progress]
 
 - **Description:** Every run of every target uses one model today (`FORGE_MODEL` in forge.env),
   so trying another model for one target means switching all of them, the private target
@@ -3970,6 +3979,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   automatic model choice the human didn't see (C-12); a model the target didn't list (C-07);
   the worker fetching the catalogue itself; ranking models by quality (C-16); switching models inside an attempt.
 - **Depends on:** none
+- **Spec dir:** `specs/052-model-profiles`
 - **Governed by:** C-02, C-07, C-12, C-14, C-16
 - **Notes:** Owner decision 2026-12-14, before documcp 007 US2: US1 passed on
   `deepseek/deepseek-v4-pro` (run 20261214T202817Z, $1.52) after two failed attempts on the
@@ -4187,4 +4197,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.55.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
+**Version**: 1.55.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
