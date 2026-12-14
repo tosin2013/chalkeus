@@ -1,7 +1,17 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.52.0 → 1.53.0 (this revision)
+Version change: 1.53.0 → 1.54.0 (this revision)
+Bump rationale: MINOR — a new planned spec, 051 (informed retries).
+Changes this revision (owner go-ahead 2026-12-14):
+  - 051 added [planned]: a retry's prompt gets a safe failure summary (failed check names, how
+    the attempt ended, visible-test output; never hidden-test output or the reference), shown
+    at the retry approval; with 020, the retry can switch to the next model in the target's
+    list.
+Specs affected: 051 (new)
+Open questions added/resolved: none
+
+Prior: Version change: 1.52.0 → 1.53.0
 Bump rationale: MINOR — material scope change to 020 (model catalogue awareness); 050, added in
   1.52.0, is recorded abandoned (folded into 020).
 Changes this revision (owner go-ahead 2026-12-14):
@@ -3830,6 +3840,44 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   039's OAuth logins have no per-token price and run on the token cap (043); 047 may later
   propose list changes from repeated failures, which the owner approves.
 
+### 051 — Informed retries: the next attempt learns why the last one failed, and can switch models  [status: planned]
+
+- **Description:** Today a retry starts from the same prompt as the attempt before it: the
+  diagnosis goes to the human at the pause, never to the next worker, so a retry is a fresh draw
+  that can repeat the same mistake at the same cost. This item gives the next attempt a safe
+  summary of why the last one failed, and lets it run on another model.
+- **Outcome:** when the human approves a retry, the next worker's prompt has a labelled
+  "Previous attempt" section with a safe failure summary, and the retry approval shows exactly
+  that summary and which model the attempt will use. The human can approve, change the model
+  (from the target's own list, 020), or replan; forge decides neither.
+- **Scope (in):**
+  - **Part 1, failure feedback (can ship before 020):** the summary holds only: the failed
+    grading check names (G1–G4), how the attempt ended (deadline, spend or token cap, OOM), the
+    paths it touched outside its allowed paths, and the tail of the *visible* test output (the
+    project's own tests, G4), capped in size; the same text is shown at the pause and kept in
+    the attempt's evidence; the worker never gets the previous change itself (each attempt still
+    starts from the base);
+  - **Part 2, model switching (with 020):** the retry uses the next model in the target's
+    escalation list from 020's profiles, shown in the retry approval with its price; the human
+    can keep the same model or pick another one from the list.
+- **Scope (out):** anything from G5 or from the hidden tests (output, file names, test names,
+  counts per test) and anything from the companion's reference (C-14, 041); automatic retries
+  without the human's yes (C-12); a model the target didn't list (020, C-07); carrying the
+  previous attempt's code forward (that is 045's rework, from an open draft PR); judging model
+  quality (C-16).
+- **Depends on:** 020
+- **Governed by:** C-02, C-07, C-12, C-14, C-16
+- **Notes:** Owner decision 2026-12-14, from documcp 007 US1 run 20261214T165152Z: attempt 1
+  ($1.64, 34 min) passed 92 of 93 suites and failed on one test it wrote itself (a child
+  process killed, most likely by a timeout too short for the grader's 2 CPUs); forge
+  recommended a retry, but attempt 2 would have started from the same prompt. Part 1 doesn't
+  need 020 and can be specced first; only Part 2 does. The summary must be built from G4's own
+  output only, never from a log that also carries hidden-test output (the prefetch log tail
+  can, see 035), and a test checks that the retry prompt contains no hidden test path. The
+  test author already retries with feedback (`internal/author/watch.go`, 024); this brings the
+  same idea to build workers. Related: 033 (diagnosis signals, reused as the summary's
+  wording), 045 (rework from a draft), 047 (lessons across runs), 043 (usage on every exit).
+
 ## Open Questions
 
 - Q1 — Final project name and repo location (new repo vs. inside the spec-status
@@ -4035,4 +4083,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.53.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
+**Version**: 1.54.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
