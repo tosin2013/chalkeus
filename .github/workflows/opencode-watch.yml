@@ -1,4 +1,4 @@
-# OpenCode watch: once a day, compare the worker's pinned OpenCode (pilot/pins.env) with the
+# OpenCode watch: once a week (Mondays), compare the worker's pinned OpenCode (pilot/pins.env) with the
 # latest OpenCode release. When a newer one is out, open an issue (once per release) with its
 # changelog link and the six pin values computed from the release's own files, so a human can
 # move the pin in a reviewed PR. Pins are build inputs and are never bot-edited (see
@@ -7,7 +7,7 @@ name: opencode-watch
 
 on:
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "17 6 * * 1"
   workflow_dispatch: {}
 
 permissions:

@@ -58,8 +58,8 @@ What it does:
 - **Won't overwrite** an existing worker config unless you pass `--force`.
 
 Your host OpenCode version may differ from the worker's (v2.5.1). `./chalkeus forge doctor`
-compares the two, and says when a newer OpenCode is out; the `opencode-watch` workflow also
-opens an issue for each new release, with the pin values to move to. If the worker fails on
+compares the two, and says when a newer OpenCode is out; the weekly `opencode-watch` workflow
+also opens an issue for each new release, with the pin values to move to. If the worker fails on
 config that works on your machine, compare against the format in option B.
 
 A model your host's OpenCode knows can be unknown to the worker's: the attempt then fails at
