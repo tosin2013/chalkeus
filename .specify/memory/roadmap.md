@@ -12,7 +12,8 @@ Changes this revision (owner decision 2026-12-14):
     The worker gets only its model's provider key. No dependency.
   - 020: the per-target list, the per-attempt model, the retry choice and the catalogue checks
     move to 052; 020 keeps prices, usage by model, subscription allowances as budgets and the
-    pause before work it can't finish (with 009 and 043).
+    pause before work it can't finish (with 009 and 043). Writing a catalogue model's entry
+    into the attempt's opencode.json also moves to 052 (free models for testing need it).
 Specs affected: 052 (new), 020
 Open questions added/resolved: none
 
@@ -2185,7 +2186,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   token budgets; integration with 009's budget check and 007's telemetry.
   **Moved to 052 (owner, 2026-12-14, roadmap 1.55.0):** the per-target model list, the model
   per attempt in the mode, the retry approval's model choice and doctor's catalogue checks
-  (tool calls, deprecated, missing) are built by 052, which has no dependency. 020 keeps prices
+  (tool calls, deprecated, missing) and writing a catalogue model's entry into the attempt's
+  `opencode.json` are built by 052, which has no dependency. 020 keeps prices
   and usage by model, subscription allowances as budgets, the pause before work it can't
   finish, and the price-based cap with 043; it builds on 052's profiles.
   **Added 2026-12-14 (owner): catalogue awareness.** Forge reads OpenCode's public model
@@ -3940,13 +3942,16 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
     audit checks every attempt used a model of its target's list;
   - doctor's catalogue checks (fetched by the operator's forge, never by the worker;
     `OPENCODE_DISABLE_MODELS_FETCH` stays), and the worker image's OpenCode model list;
+  - a listed model the worker's OpenCode release doesn't know still runs: forge writes its
+    entry (base URL, model ID, limits) from the catalogue snapshot it fetched into the
+    attempt's `opencode.json`; the run keeps that snapshot in its evidence;
   - free and `-contributor` models stay opt-in per target (`FORGE_ALLOW_FREE_MODELS`) and are
-    refused for a target whose profile forbids them;
+    refused for a target that doesn't opt in (never a private target); they are the cheap way
+    to test forge itself on the fixture and public targets;
   - the test author's model (`FORGE_AUTHOR_MODEL`, 041) may come from any configured provider.
 - **Scope (out):** prices, cost by model, allowances and budgets (020, with 009 and 043);
   automatic model choice the human didn't see (C-12); a model the target didn't list (C-07);
-  writing a catalogue model's entry into the worker's config for a model its OpenCode doesn't
-  know (020); ranking models by quality (C-16); switching models inside an attempt.
+  the worker fetching the catalogue itself; ranking models by quality (C-16); switching models inside an attempt.
 - **Depends on:** none
 - **Governed by:** C-02, C-07, C-12, C-14, C-16
 - **Notes:** Owner decision 2026-12-14, before documcp 007 US2: US1 passed on
