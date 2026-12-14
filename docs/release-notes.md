@@ -8,7 +8,7 @@
   ([changelog](https://opencode.ai/changelog)).
 - **`forge doctor` compares the two**: an `opencode` row (the host's version against the
   worker's pin) and an `opencode release` row (whether a newer OpenCode is out).
-- **The `opencode-watch` workflow** checks once a day and opens an issue for each new release,
+- **The `opencode-watch` workflow** checks once a week and opens an issue for each new release,
   with the six pin values computed from that release's own files. A human moves the pin in a
   reviewed PR; the workflow never edits it.
 
