@@ -9,7 +9,8 @@ Changes this revision (owner decision 2026-12-14):
     more providers; the mode names the model of each attempt; the retry approval shows the next
     model and the human can pick another from the list; doctor checks each listed model
     against OpenCode's public catalogue (tool calls, deprecated, missing, the worker's OpenCode).
-    The worker gets only its model's provider key. No dependency.
+    The worker gets only its model's provider key. `forge models` prints each model's results
+    across runs (facts only, no ranking) for the owner's research. No dependency.
   - 020: the per-target list, the per-attempt model, the retry choice and the catalogue checks
     move to 052; 020 keeps prices, usage by model, subscription allowances as budgets and the
     pause before work it can't finish (with 009 and 043). Writing a catalogue model's entry
@@ -3948,8 +3949,16 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   - free and `-contributor` models stay opt-in per target (`FORGE_ALLOW_FREE_MODELS`) and are
     refused for a target that doesn't opt in (never a private target); they are the cheap way
     to test forge itself on the fixture and public targets;
-  - the test author's model (`FORGE_AUTHOR_MODEL`, 041) may come from any configured provider.
-- **Scope (out):** prices, cost by model, allowances and budgets (020, with 009 and 043);
+  - the test author's model (`FORGE_AUTHOR_MODEL`, 041) may come from any configured provider;
+  - **a model results record for research:** `./chalkeus forge models [--target <t>] [--since
+    <date>] [--json]` reads the run folders and prints, per model (and per target and kind of
+    item), facts only: attempts, items passed, passes on the first attempt, which grading checks
+    failed and how often, minutes, tokens and, where reported, cost. It is for the owner to
+    compare a new model against earlier ones on their own work; it writes nothing, uploads
+    nothing, holds no code, test names or hidden-test output, and gives no score or ranking
+    (C-16). A private target's rows appear only when that target is asked for by name.
+- **Scope (out):** prices, allowances and budgets (020, with 009 and 043); a score, ranking or
+  recommended model (C-16); sending results to a model provider or anywhere else;
   automatic model choice the human didn't see (C-12); a model the target didn't list (C-07);
   the worker fetching the catalogue itself; ranking models by quality (C-16); switching models inside an attempt.
 - **Depends on:** none
@@ -3960,7 +3969,10 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   target, and the private target must never get a free or contributor model. Split out of 020
   (1.55.0), whose dependencies (009, 030, 043) are about money, not model choice. Builds on 041's
   `FORGE_AUTHOR_MODEL` (one provider today) and 051's retry pause. Related: 039 (OAuth logins),
-  043 (usage on every exit), #313 (per-target caps).
+  043 (usage on every exit), #313 (per-target caps), 046 (the outcome report, which leaves
+  model comparison out; `forge models` reuses its run-folder reader if 046 lands first).
+  **Added 2026-12-14 (owner):** a results record per model, for research when new models come
+  out; kept local, never sent to a provider.
 
 ## Open Questions
 
