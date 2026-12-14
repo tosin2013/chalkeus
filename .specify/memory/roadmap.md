@@ -1,7 +1,15 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.55.0 → 1.55.1 (this revision)
+Version change: 1.55.1 → 1.55.2 (this revision)
+Bump rationale: PATCH — status transition: 047 planned → specced, with its Spec dir.
+Changes this revision (owner go-ahead 2026-12-14):
+  - 047 → specced: spec in specs/047-lessons-loop (plan and tasks to follow). Implementation
+    still waits for 033 and 036 to be recorded verified (C-12).
+Specs affected: 047
+Open questions added/resolved: none
+
+Prior: Version change: 1.55.0 → 1.55.1
 Bump rationale: PATCH — status transition: 052 planned → in-progress, with its Spec dir.
 Changes this revision (owner go-ahead 2026-12-14):
   - 052 → in-progress: spec, plan and tasks in specs/052-model-profiles; implementation in
@@ -3711,7 +3719,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   counts) and 047 (the lessons loop reads this data). Does not depend on any of them.
 
 
-### 047 — Lessons loop: repeated failures become proposed doc, config and planning changes that a human approves  [status: planned]
+### 047 — Lessons loop: repeated failures become proposed doc, config and planning changes that a human approves  [status: specced]
 
 - **Description:** Today the loop from "this failed on documcp" to "the docs and the planning rules
   changed" is run by hand: someone reads a friction log and evidence, writes `docs/strategies.md`, and
@@ -3783,6 +3791,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   fields); ranking lessons by money; learning that changes grading (C-16: deterministic, human-owned);
   a constitution amendment process (the existing `/speckit-constitution` path).
 - **Depends on:** 033, 036
+- **Spec dir:** `specs/047-lessons-loop`
 - **Governed by:** C-12, C-14, C-16, C-03
 - **Addresses:** docs/prd.md F9
 - **Notes:** Issue #291 (tracking issue). Added by the owner's choice (2026-12-03) from the landscape gap list. Evidence that the loop
@@ -4197,4 +4206,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.55.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
+**Version**: 1.55.2 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
