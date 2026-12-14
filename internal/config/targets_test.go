@@ -59,7 +59,7 @@ func TestLoadTargetGood(t *testing.T) {
 		TestCommand: "mvn -B test", RegistryHosts: []string{"repo.maven.apache.org", "repo1.example.org"},
 		CompanionRepo: "me/greeting-service-acceptance", GithubIssues: "off", GithubApprovals: "on", MaxInputMB: 50, ChangeType: "feat",
 		PublisherEnv: filepath.Join(c.TargetsDir(), "greeting.publisher.env"), SecurityLevel: LevelMinimal,
-		AuthorEnv: filepath.Join(c.TargetsDir(), "greeting.author.env"), AuthorAuto: "off", SliceRuns: "off", FreeModels: "off", AuthorIntervalS: 120, AuthorAttempts: 2,
+		AuthorEnv: filepath.Join(c.TargetsDir(), "greeting.author.env"), AuthorAuto: "off", SliceRuns: "off", FreeModels: "off", RetryFeedback: "on", AuthorIntervalS: 120, AuthorAttempts: 2,
 		ProposeLabel: "chalkeus:proposed", ProposeLabelDefault: true, StepIntervalS: 120}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("\n got %+v\nwant %+v", got, want)
@@ -318,6 +318,24 @@ func TestTargetFreeModels(t *testing.T) {
 	writeTarget(t, c, "greeting", goodTarget+"FORGE_ALLOW_FREE_MODELS=yes\n")
 	_, err = c.LoadTarget("greeting", "tosin2013/specfoundry")
 	if err == nil || !strings.Contains(err.Error(), "ALLOW_FREE_MODELS") {
+		t.Fatalf("want a refusal naming the key, got %v", err)
+	}
+}
+
+// FORGE_RETRY_FEEDBACK (051) is on by default; a target can turn it off; on or off only.
+func TestTargetRetryFeedback(t *testing.T) {
+	c := targetCfg(t)
+	writeTarget(t, c, "greeting", goodTarget)
+	got, err := c.LoadTarget("greeting", "tosin2013/specfoundry")
+	if err != nil || got.RetryFeedback != "on" {
+		t.Fatalf("default: %v %q", err, got.RetryFeedback)
+	}
+	writeTarget(t, c, "greeting", goodTarget+"FORGE_RETRY_FEEDBACK=off\n")
+	if got, err = c.LoadTarget("greeting", "tosin2013/specfoundry"); err != nil || got.RetryFeedback != "off" {
+		t.Fatalf("off: %v %q", err, got.RetryFeedback)
+	}
+	writeTarget(t, c, "greeting", goodTarget+"FORGE_RETRY_FEEDBACK=maybe\n")
+	if _, err = c.LoadTarget("greeting", "tosin2013/specfoundry"); err == nil || !strings.Contains(err.Error(), "RETRY_FEEDBACK") {
 		t.Fatalf("want a refusal naming the key, got %v", err)
 	}
 }

@@ -75,7 +75,7 @@ func TestDiagnosisIsFoldedInThePost(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := f.comments[TrackingIssue(run)][0].Body
-	if !strings.Contains(body, "<details><summary>Diagnosis</summary>\n\n```text\n  diagnosis of attempt 1 (001): grade_fail\n  recommended: retry\n```\n</details>") {
+	if !strings.Contains(body, "<details><summary>Diagnosis</summary>\n\n````text\n  diagnosis of attempt 1 (001): grade_fail\n  recommended: retry\n````\n</details>") {
 		t.Fatalf("post %q", body)
 	}
 }
@@ -123,5 +123,21 @@ func TestLabelFailureNeverBlocksTheIssue(t *testing.T) {
 	}
 	if i := f.issue(TrackingIssue(run)); len(i.Labels) != 0 {
 		t.Fatalf("labels %v", i.Labels)
+	}
+}
+
+// 051: the note may carry the previous-attempt summary, whose test output has its own ``` fence;
+// the post's outer fence is longer, so the inner one can't close it.
+func TestRetrySummaryFenceInThePost(t *testing.T) {
+	f := newFake("pub-bot", map[string]string{"alice": "write"})
+	st := sliceState("paused(awaiting-retry)")
+	st["decision_note"] = map[string]any{"step": "retry", "text": "The next attempt will be told:\n\n# Previous attempt\n\n```text\nFAIL x\n```\n"}
+	run := testRun(t, "20261127T173819Z", st)
+	if _, err := f.loop("alice").PostDecision(run, decisions.PendingStep(run)); err != nil {
+		t.Fatal(err)
+	}
+	body := f.comments[TrackingIssue(run)][0].Body
+	if !strings.Contains(body, "````text\nThe next attempt will be told:") || !strings.Contains(body, "```text\nFAIL x\n```\n````\n</details>") {
+		t.Fatalf("post %q", body)
 	}
 }

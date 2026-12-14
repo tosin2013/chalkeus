@@ -63,6 +63,8 @@ type Target struct {
 	AuthorEnv       string // targets/<name>.author.env: the test author's companion-only token (recommended level)
 	AuthorAuto      string // on|off: `./chalkeus forge author watch` may draft this target's items (024)
 	FreeModels      string // on|off: the worker and author may use OpenCode's free models (opt-in)
+	// RetryFeedback on|off (051): a retry's prompt gets the previous attempt's safe summary. On by default.
+	RetryFeedback string
 	// SliceRuns on|off (026): step mode and automatic drafting work an item slice by slice. Off
 	// (the default) they build every item whole, as before; `run --slice` works either way.
 	SliceRuns       string
@@ -303,7 +305,7 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 		GraderMemory: v["PILOT_GRADER_MEMORY"], CacheSize: v["PILOT_CACHE_SIZE"], MaxInputMB: 50,
 		WorkerCPU: strings.TrimSpace(v["PILOT_WORKER_CPU"]), WorkerMemory: strings.TrimSpace(v["PILOT_WORKER_MEMORY"]),
 		AuthorAuto: strings.TrimSpace(v["PILOT_AUTHOR_AUTO"]), AuthorIntervalS: 120, AuthorAttempts: 2,
-		SliceRuns: strings.TrimSpace(v["PILOT_SLICE_RUNS"]), FreeModels: strings.TrimSpace(v["PILOT_ALLOW_FREE_MODELS"]),
+		SliceRuns: strings.TrimSpace(v["PILOT_SLICE_RUNS"]), FreeModels: strings.TrimSpace(v["PILOT_ALLOW_FREE_MODELS"]), RetryFeedback: strings.TrimSpace(v["PILOT_RETRY_FEEDBACK"]),
 		ProposeLabel: strings.TrimSpace(v["PILOT_PROPOSE_LABEL"]), StepIntervalS: 120,
 		AuthorModel: strings.TrimSpace(v["PILOT_AUTHOR_MODEL"]), HiddenTestCommand: strings.TrimSpace(v["PILOT_HIDDEN_TEST_COMMAND"])}
 	kind, key, why := scmSyntax(v)
@@ -405,7 +407,10 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 	if t.FreeModels == "" {
 		t.FreeModels = "off" // the worker image disables OpenCode's free models; a target opts in
 	}
-	for k, x := range map[string]string{"PILOT_GITHUB_ISSUES": t.GithubIssues, "PILOT_GITHUB_APPROVALS": t.GithubApprovals, "PILOT_AUTHOR_AUTO": t.AuthorAuto, "PILOT_SLICE_RUNS": t.SliceRuns, "PILOT_ALLOW_FREE_MODELS": t.FreeModels} {
+	if t.RetryFeedback == "" {
+		t.RetryFeedback = "on" // 051: retries learn why the last attempt failed unless a target opts out
+	}
+	for k, x := range map[string]string{"PILOT_GITHUB_ISSUES": t.GithubIssues, "PILOT_GITHUB_APPROVALS": t.GithubApprovals, "PILOT_AUTHOR_AUTO": t.AuthorAuto, "PILOT_SLICE_RUNS": t.SliceRuns, "PILOT_ALLOW_FREE_MODELS": t.FreeModels, "PILOT_RETRY_FEEDBACK": t.RetryFeedback} {
 		if x != "on" && x != "off" {
 			return Target{}, invalid(k, "must be on or off")
 		}

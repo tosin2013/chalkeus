@@ -16,6 +16,7 @@ import (
 	"github.com/tosin2013/chalkeus/internal/k8s"
 	"github.com/tosin2013/chalkeus/internal/paths"
 	"github.com/tosin2013/chalkeus/internal/prompt"
+	"github.com/tosin2013/chalkeus/internal/retryfeedback"
 	"github.com/tosin2013/chalkeus/internal/runner"
 	"github.com/tosin2013/chalkeus/internal/stage"
 	"github.com/tosin2013/chalkeus/internal/toolchain"
@@ -179,6 +180,7 @@ func MakeInputs(d Deps, run *evidence.Run, task string, n int, clone, baseRev st
 	if err != nil {
 		return "", nil, err
 	}
+	text = prompt.WithPreviousAttempt(text, PreviousAttempt(run, task, n))
 	var indMeta, record map[string]any
 	if rec != nil {
 		indMeta = map[string]any{"name": rec.Name, "heading": rec.RemovedHeading, "spec_path": paths.SpecDirs[task] + "/spec.md"}
@@ -208,6 +210,24 @@ func MakeInputs(d Deps, run *evidence.Run, task string, n int, clone, baseRev st
 		}
 	}
 	return idir, record, nil
+}
+
+// PreviousAttempt is the "# Previous attempt" section for attempt n (051): the summary the owner
+// saw at the retry pause, recorded in attempt n-1's evidence. Nothing is recorded when the target
+// turned the feedback off or the summary was withheld, and then the prompt is as before.
+func PreviousAttempt(run *evidence.Run, task string, n int) string {
+	if n < 2 {
+		return ""
+	}
+	dir, err := run.AttemptDir(task, n-1)
+	if err != nil {
+		return ""
+	}
+	s, ok := retryfeedback.ReadFiles(dir)
+	if !ok {
+		return ""
+	}
+	return s.Text
 }
 
 func nilIfEmpty(m map[string]any) any {
@@ -466,6 +486,7 @@ func MakeItemInputs(d Deps, run *evidence.Run, task string, n int, clone string)
 	if err != nil {
 		return "", err
 	}
+	text = prompt.WithPreviousAttempt(text, PreviousAttempt(run, task, n))
 	allowed := make([]any, 0, len(it.AllowedPaths))
 	for _, p := range it.AllowedPaths {
 		allowed = append(allowed, p)

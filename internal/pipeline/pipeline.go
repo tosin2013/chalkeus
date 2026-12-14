@@ -221,6 +221,12 @@ func (p *P) confirmRetry(run *evidence.Run, task string, n, total int) (bool, st
 		}
 		note = text
 	}
+	if fb := p.previousAttempt(run, task, n-1); fb != "" { // 051: what the next attempt will be told
+		if note != "" {
+			note += "\n\n"
+		}
+		note += fb
+	}
 	if note != "" {
 		p.say("%s", note)
 		run.State["decision_note"] = map[string]any{"step": "retry", "text": note}

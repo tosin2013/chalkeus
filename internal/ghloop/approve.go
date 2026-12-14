@@ -160,7 +160,8 @@ func (l *Loop) PostDecision(run *evidence.Run, p *decisions.Pending) (map[string
 		body += "\nTo end the run instead and go back to planning, reply with exactly:\n\n    /approve replan\n"
 	}
 	if note := decisionNote(run, p.Step); note != "" { // 030: e.g. why the last attempt stopped
-		body += "\n<details><summary>Diagnosis</summary>\n\n```text\n" + strings.TrimRight(note, "\n") + "\n```\n</details>\n"
+		// Four backticks: the note may hold 051's summary, whose test output is itself fenced.
+		body += "\n<details><summary>Diagnosis</summary>\n\n````text\n" + strings.TrimRight(note, "\n") + "\n````\n</details>\n"
 	}
 	w, err := l.W()
 	if err != nil {
