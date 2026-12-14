@@ -170,9 +170,9 @@ If `~/.local/bin` isn't on your `PATH` yet, log out and back in (Ubuntu adds it 
 Verify the checksum published on [go.dev/dl](https://go.dev/dl/) before installing:
 
 ```sh
-cd /tmp && curl -fsSLO https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
-echo "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840  go1.27.4.linux-amd64.tar.gz" | sha256sum -c -
-rm -rf ~/.local/go && tar -C ~/.local -xzf go1.27.4.linux-amd64.tar.gz
+cd /tmp && curl -fsSLO https://go.dev/dl/go1.27.5.linux-amd64.tar.gz
+echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go1.27.5.linux-amd64.tar.gz" | sha256sum -c -
+rm -rf ~/.local/go && tar -C ~/.local -xzf go1.27.5.linux-amd64.tar.gz
 cd ~
 ```
 
@@ -196,7 +196,7 @@ docker run --rm hello-world && gh auth status && spec --version && ~/.local/go/b
 ```
 
 You should see Docker's hello message, `Logged in to github.com`, `spec 0.6.1`, and
-`go version go1.27.4`.
+`go version go1.27.5`.
 
 <a id="install-on-a-mac"></a>
 ### Install the tools on a Mac
@@ -235,14 +235,14 @@ cd ~
 **Go 1.27**, checksum from [go.dev/dl](https://go.dev/dl/):
 
 ```sh
-cd /tmp && curl -fsSLO https://go.dev/dl/go1.27.4.darwin-arm64.tar.gz
-echo "91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4  go1.27.4.darwin-arm64.tar.gz" | shasum -a 256 -c -
-rm -rf ~/.local/go && tar -C ~/.local -xzf go1.27.4.darwin-arm64.tar.gz
+cd /tmp && curl -fsSLO https://go.dev/dl/go1.27.5.darwin-arm64.tar.gz
+echo "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0  go1.27.5.darwin-arm64.tar.gz" | shasum -a 256 -c -
+rm -rf ~/.local/go && tar -C ~/.local -xzf go1.27.5.darwin-arm64.tar.gz
 cd ~
 ```
 
-For an Intel Mac: `go1.27.4.darwin-amd64.tar.gz`, checksum
-`2b799377704ef12db39bd254995d5c348c9cc8d86562ca817724390e56c38f43`.
+For an Intel Mac: `go1.27.5.darwin-amd64.tar.gz`, checksum
+`830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597`.
 
 **The project**, as on Ubuntu:
 
