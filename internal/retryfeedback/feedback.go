@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/tosin2013/chalkeus/internal/diagnose"
@@ -276,8 +277,10 @@ func checkNum(id string) int {
 	if m == nil {
 		return 0
 	}
-	n := 0
-	fmt.Sscanf(m[1], "%d", &n)
+	n, err := strconv.Atoi(m[1])
+	if err != nil {
+		return 0
+	}
 	return n
 }
 
