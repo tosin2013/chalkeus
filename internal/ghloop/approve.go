@@ -233,6 +233,16 @@ type LogEntry struct {
 	Reason    string // "" when accepted
 }
 
+// approveCommand splits `/approve retry model=<m>` (052) into the command and the model; any
+// other first line is returned unchanged with no model.
+func approveCommand(first string) (cmd, model string) {
+	f := strings.Fields(first)
+	if len(f) == 3 && f[0] == "/approve" && f[1] == "retry" && strings.HasPrefix(f[2], "model=") && len(f[2]) > len("model=") {
+		return "/approve retry", strings.TrimPrefix(f[2], "model=")
+	}
+	return first, ""
+}
+
 func firstLine(body string) string {
 	lines := splitLines(strings.TrimSpace(body))
 	if len(lines) == 0 {
@@ -267,7 +277,7 @@ func Evaluate(comments []Comment, decisionCommentID int64, step string, approver
 	var log []LogEntry
 	var valid []Comment
 	for _, c := range cs {
-		first := firstLine(c.Body)
+		first, _ := approveCommand(firstLine(c.Body))
 		if !strings.HasPrefix(first, "/approve") {
 			continue
 		}
@@ -315,6 +325,7 @@ type Found struct {
 	Approver  string
 	CommentID int64
 	Step      string // the answer: the pending step, or an alternative such as replan (033)
+	Model     string // 052: the retry's model from `/approve retry model=<m>`, "" for the default
 }
 
 func nullable(s string) any {
@@ -374,7 +385,19 @@ func (l *Loop) FindApproval(run *evidence.Run, p *decisions.Pending) (*Found, er
 	if accepted == nil {
 		return nil, nil
 	}
-	return &Found{Approver: accepted.Author, CommentID: accepted.ID, Step: strings.TrimPrefix(firstLine(accepted.Body), "/approve ")}, nil
+	cmd, model := approveCommand(firstLine(accepted.Body))
+	if why := decisions.ModelProblem(run, p.Step, model); why != "" { // 052: only a listed model
+		if !seen[fmt.Sprint(accepted.ID)+"/model"] {
+			row := map[string]any{"comment_id": fmt.Sprint(accepted.ID) + "/model", "author": accepted.Author, "created_at": accepted.CreatedAt,
+				"accepted": false, "reason": "model_not_listed", "step": p.Step, "task": p.Task, "n": p.N, "at": evidence.Now()}
+			_ = evidence.AppendJSONL(f, row)
+			_ = run.Event("approval", p.Task, p.N, "approval_rejected",
+				fmt.Sprintf("step=%s comment=%d author=%s reason=model_not_listed", p.Step, accepted.ID, accepted.Author))
+			l.reply(issue, fmt.Sprintf("@%s this approval wasn't accepted: %s. Reply `/approve retry` for the default model, or `/approve retry model=<model>` with a listed one.", accepted.Author, why))
+		}
+		return nil, nil
+	}
+	return &Found{Approver: accepted.Author, CommentID: accepted.ID, Step: strings.TrimPrefix(cmd, "/approve "), Model: model}, nil
 }
 
 // Collect is used on resume without a terminal: if a valid GitHub approval exists for the
@@ -401,7 +424,7 @@ func (l *Loop) Collect(run *evidence.Run) string {
 	if step == "" {
 		step = p.Step
 	}
-	code, msg := decisions.Record(run, step, "github", found.Approver, found.CommentID)
+	code, msg := decisions.RecordModel(run, step, "github", found.Approver, found.CommentID, found.Model)
 	if code != 0 {
 		return ""
 	}

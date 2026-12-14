@@ -20,7 +20,7 @@ func TestDoctorAuthorModel(t *testing.T) {
 	}
 	r = doctor.Report{}
 	doctorAuthorModel(context.Background(), &r, cfg, config.Target{AuthorModel: "openai/gpt"})
-	if len(r.Rows) != 1 || r.Rows[0].Status != doctor.Fail || !strings.Contains(r.Rows[0].Detail, "provider openai") {
+	if len(r.Rows) != 1 || r.Rows[0].Status != doctor.Fail || !strings.Contains(r.Rows[0].Detail, "openai/gpt") {
 		t.Fatalf("%+v", r.Rows)
 	}
 }

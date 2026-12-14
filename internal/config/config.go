@@ -449,18 +449,17 @@ func (c *Config) AuthorModel(t Target) string {
 	return c.Get("PILOT_MODEL")
 }
 
-// AuthorModelProblem says why the author's model can't be used ("" when it can). Version 1
-// shares the worker's provider, key and model egress host (041 research R5), so the provider
-// part (before "/") must match the worker's.
+// AuthorModelProblem says why the author's model can't be used ("" when it can). Since 052 it
+// may come from any configured provider (041 version 1 required the worker's).
 func (c *Config) AuthorModelProblem(t Target) string {
 	am, wm := c.AuthorModel(t), c.Get("PILOT_MODEL")
-	if am == wm {
-		return ""
-	}
 	ap, _, _ := strings.Cut(am, "/")
 	wp, _, _ := strings.Cut(wm, "/")
-	if ap != wp {
-		return fmt.Sprintf("FORGE_AUTHOR_MODEL %s uses provider %s, but the worker's model %s uses %s: the test author shares the worker's provider, key and model host; pick a %s model", am, ap, wm, wp, wp)
+	if am == wm || ap == wp {
+		return "" // the worker's provider: its key and host are already there (041)
+	}
+	if why := c.ProviderProblem(am); why != "" {
+		return fmt.Sprintf("FORGE_AUTHOR_MODEL %s: %s", am, why)
 	}
 	return ""
 }

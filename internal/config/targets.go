@@ -2,6 +2,7 @@ package config
 
 import (
 	"github.com/tosin2013/chalkeus/internal/scm/bitbucket"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -71,6 +72,12 @@ type Target struct {
 	AuthorIntervalS int    // seconds between the watcher's polls (024, default 120)
 	AuthorAttempts  int    // author Jobs per automatic draft (024, default 2, at most 3)
 	AuthorModel     string // 041: the test author's model ("" = the global setting, then the worker's)
+	// Models (052) are the models this target's workers may use, in order (FORGE_MODELS); the
+	// first is attempt 1's default. Empty: forge.env's FORGE_MODEL.
+	Models []string
+	// Private on|off (052): a private target never uses a free or contributor model and its
+	// results appear in `forge models` only when it is named. Off by default.
+	Private string
 	ProposeLabel    string // the label that proposes an item to step mode (021; default DefaultProposeLabel)
 	// ProposeLabelDefault is true when the profile sets no label, so step mode uses the default
 	// (and says so if issues still carry OldProposeLabel, 027 FR-007).
@@ -307,7 +314,8 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 		AuthorAuto: strings.TrimSpace(v["PILOT_AUTHOR_AUTO"]), AuthorIntervalS: 120, AuthorAttempts: 2,
 		SliceRuns: strings.TrimSpace(v["PILOT_SLICE_RUNS"]), FreeModels: strings.TrimSpace(v["PILOT_ALLOW_FREE_MODELS"]), RetryFeedback: strings.TrimSpace(v["PILOT_RETRY_FEEDBACK"]),
 		ProposeLabel: strings.TrimSpace(v["PILOT_PROPOSE_LABEL"]), StepIntervalS: 120,
-		AuthorModel: strings.TrimSpace(v["PILOT_AUTHOR_MODEL"]), HiddenTestCommand: strings.TrimSpace(v["PILOT_HIDDEN_TEST_COMMAND"])}
+		AuthorModel: strings.TrimSpace(v["PILOT_AUTHOR_MODEL"]), HiddenTestCommand: strings.TrimSpace(v["PILOT_HIDDEN_TEST_COMMAND"]),
+		Models: splitList(v["PILOT_MODELS"], false), Private: strings.TrimSpace(v["PILOT_PRIVATE"])}
 	kind, key, why := scmSyntax(v)
 	if key != "" {
 		return Target{}, invalid(key, why)
@@ -410,7 +418,20 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 	if t.RetryFeedback == "" {
 		t.RetryFeedback = "on" // 051: retries learn why the last attempt failed unless a target opts out
 	}
-	for k, x := range map[string]string{"PILOT_GITHUB_ISSUES": t.GithubIssues, "PILOT_GITHUB_APPROVALS": t.GithubApprovals, "PILOT_AUTHOR_AUTO": t.AuthorAuto, "PILOT_SLICE_RUNS": t.SliceRuns, "PILOT_ALLOW_FREE_MODELS": t.FreeModels, "PILOT_RETRY_FEEDBACK": t.RetryFeedback} {
+	if t.Private == "" {
+		t.Private = "off"
+	}
+	seen := map[string]bool{}
+	for _, m := range t.Models {
+		if !ModelNameRE.MatchString(m) {
+			return Target{}, invalid("PILOT_MODELS", fmt.Sprintf("%q is not <provider>/<model>", m))
+		}
+		if seen[m] {
+			return Target{}, invalid("PILOT_MODELS", fmt.Sprintf("%s is listed twice", m))
+		}
+		seen[m] = true
+	}
+	for k, x := range map[string]string{"PILOT_PRIVATE": t.Private, "PILOT_GITHUB_ISSUES": t.GithubIssues, "PILOT_GITHUB_APPROVALS": t.GithubApprovals, "PILOT_AUTHOR_AUTO": t.AuthorAuto, "PILOT_SLICE_RUNS": t.SliceRuns, "PILOT_ALLOW_FREE_MODELS": t.FreeModels, "PILOT_RETRY_FEEDBACK": t.RetryFeedback} {
 		if x != "on" && x != "off" {
 			return Target{}, invalid(k, "must be on or off")
 		}

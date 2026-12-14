@@ -190,6 +190,43 @@ func Describe(p *Pending) string {
 // Record approves exactly the pending step (`./chalkeus forge approve`: channel harness; 004: github with
 // the approver's login and comment id). It returns (exit code, message).
 func Record(run *evidence.Run, step, channel, approver string, commentID any) (int, string) {
+	return RecordModel(run, step, channel, approver, commentID, "")
+}
+
+// RunModels is the run's model list (052; empty for runs without one).
+func RunModels(run *evidence.Run) []string {
+	var out []string
+	xs, _ := run.State["models"].([]any)
+	for _, x := range xs {
+		if s, ok := x.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// ModelProblem says why model can't be the retry's model ("" when it can): 052 FR-005.
+func ModelProblem(run *evidence.Run, step, model string) string {
+	if model == "" {
+		return ""
+	}
+	if step != "retry" {
+		return "a model can only be chosen when approving a retry"
+	}
+	ms := RunModels(run)
+	if len(ms) == 0 {
+		return "this run has no model list (it started before 052 or is a fixture run)"
+	}
+	for _, m := range ms {
+		if m == model {
+			return ""
+		}
+	}
+	return fmt.Sprintf("%s is not one of this run's models (%s); add it to the target's FORGE_MODELS for a later run", model, strings.Join(ms, ", "))
+}
+
+// RecordModel is Record with the retry's model (052; "" = the default next model).
+func RecordModel(run *evidence.Run, step, channel, approver string, commentID any, model string) (int, string) {
 	p := PendingStep(run)
 	if p == nil {
 		return 2, fmt.Sprintf("run %s is not paused at a decision (state=%s)", run.ID, pyNone(run.State["state"]))
@@ -216,7 +253,13 @@ func Record(run *evidence.Run, step, channel, approver string, commentID any) (i
 	if channel == "" {
 		channel = "harness"
 	}
+	if why := ModelProblem(run, step, model); why != "" {
+		return 2, fmt.Sprintf("not recorded: %s", why)
+	}
 	a := map[string]any{"step": step, "task": p.Task, "n": p.N, "channel": channel, "at": evidence.Now()}
+	if model != "" {
+		a["model"] = model
+	}
 	if p.Step == "reconcile" {
 		a["merge_commit"], a["proposed"], a["item_id"] = p.MergeCommit, p.Proposed, p.ItemID
 	}
@@ -236,7 +279,11 @@ func Record(run *evidence.Run, step, channel, approver string, commentID any) (i
 	if step == Replan {
 		return 0, fmt.Sprintf("recorded%s: end run %s for planning (back to planning) instead of retrying %v. Now run: ./chalkeus forge resume --run %s", by, run.ID, p.Task, run.ID)
 	}
-	return 0, fmt.Sprintf("approved%s: %s. Now run: ./chalkeus forge resume --run %s", by, Describe(p), run.ID)
+	with := ""
+	if model != "" {
+		with = " with model " + model
+	}
+	return 0, fmt.Sprintf("approved%s: %s%s. Now run: ./chalkeus forge resume --run %s", by, Describe(p), with, run.ID)
 }
 
 func eq(a, b any) bool {

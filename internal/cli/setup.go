@@ -269,5 +269,8 @@ func runImportOpenCode(cmd *cobra.Command, _ []string) error {
 		}
 		from = src
 	}
+	if add, _ := cmd.Flags().GetBool("add"); add { // 052: several providers
+		return config.RunImportAdd(from, model, repo, l.Root, force, cmd.OutOrStdout())
+	}
 	return config.RunImport(from, model, repo, l.Root, force, cmd.OutOrStdout())
 }

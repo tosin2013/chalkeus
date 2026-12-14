@@ -23,7 +23,8 @@ func runApprove(cmd *cobra.Command, args []string) error {
 		fmt.Fprintf(cmd.ErrOrStderr(), "no run %s\n", id)
 		return Code(ExitError)
 	}
-	code, msg := decisions.Record(run, args[0], "harness", "", nil)
+	model, _ := cmd.Flags().GetString("model")
+	code, msg := decisions.RecordModel(run, args[0], "harness", "", nil, model)
 	if code == 0 {
 		fmt.Fprintln(cmd.OutOrStdout(), msg)
 	} else {

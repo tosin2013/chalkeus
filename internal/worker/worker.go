@@ -63,6 +63,10 @@ type Deps struct {
 	// Network makes sure new pods can get a network for at least need (031 T034: Calico's CNI
 	// token); it returns a note when it repaired something. nil skips the check.
 	Network func(need time.Duration) (string, error)
+	// Model is attempt n's model and its catalogue entry (052): the worker's config then holds only
+	// that model's provider and key. nil keeps forge.env's model and the whole config (fixture
+	// runs, runs from before 052).
+	Model func(task string, n int) (string, *config.ModelEntry)
 }
 
 // NetworkMargin is how long the network must stay usable beyond the worker's deadline: grading
@@ -347,9 +351,24 @@ func RunAttempt(d Deps, run *evidence.Run, cfg *config.Config, imgs map[string]s
 			_ = run.Event("attempt", task, n, "attempt_error", trim(err))
 			return
 		}
+		model, modelFiles := cfg.Get("PILOT_MODEL"), cfg.ModelFiles()
+		if d.Model != nil { // 052: only the attempt model's provider and key reach the worker
+			m, e := d.Model(task, n)
+			tmp, err := os.MkdirTemp("", "chalkeus-model-")
+			if err == nil {
+				defer func() { _ = os.RemoveAll(tmp) }()
+				modelFiles, err = cfg.WriteAttemptModelDir(m, e, filepath.Join(tmp, "opencode"))
+			}
+			if err != nil {
+				update("failed", "harness_error")
+				_ = run.Event("attempt", task, n, "attempt_error", "model config: "+trim(err))
+				return
+			}
+			model = m
+		}
 		tmpl, vars := "worker-job.yaml.tmpl", map[string]string{
 			"NS": ns, "DEADLINE": fmt.Sprint(lim.DeadlineS), "CPU": lim.CPU, "MEMORY": lim.Memory,
-			"WORKER_IMAGE": imgs["worker"], "PILOT_MODEL": cfg.Get("PILOT_MODEL"),
+			"WORKER_IMAGE": imgs["worker"], "PILOT_MODEL": model,
 			"SPEND_CAP": cfg.Get("PILOT_SPEND_CAP_USD"), "TOKEN_CAP": cfg.Get("PILOT_TOKEN_CAP")}
 		if d.Item != nil {
 			it := d.Item
@@ -373,7 +392,7 @@ func RunAttempt(d Deps, run *evidence.Run, cfg *config.Config, imgs map[string]s
 		started := evidence.Now()
 		steps := []func() error{
 			func() error { return d.C.Apply(nsYAML) },
-			func() error { return d.C.CreateSecretFromFiles(ns, "model-key", cfg.ModelFiles()) },
+			func() error { return d.C.CreateSecretFromFiles(ns, "model-key", modelFiles) },
 			func() error {
 				if d.Item != nil { // staged after submit instead (014 R4)
 					return nil
