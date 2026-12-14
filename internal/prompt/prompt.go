@@ -152,6 +152,16 @@ func BuildItem(it Item) (string, error) {
 	return b.String(), nil
 }
 
+// WithPreviousAttempt appends a retry's "# Previous attempt" section (051) after everything else
+// in the prompt (the task list and any slice section), so the spec section the audit hashes (AU11)
+// is unchanged. An empty section leaves the prompt byte for byte as it was.
+func WithPreviousAttempt(text, section string) string {
+	if strings.TrimSpace(section) == "" {
+		return text
+	}
+	return strings.TrimRight(text, "\n") + "\n" + strings.TrimRight(section, "\n") + "\n"
+}
+
 // SpecSHA256 is the SHA-256 of a spec's text, recorded so the audit can check that the worker
 // was given the spec unaltered (014 AU11 item variant).
 func SpecSHA256(spec string) string {

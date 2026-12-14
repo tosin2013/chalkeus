@@ -96,6 +96,29 @@ to, and one recommendation ([troubleshooting: diagnosis](troubleshooting.md#diag
 A second timeout in a row with nothing else in the evidence counts as unknown work: don't spend
 the last retry on the same search.
 
+### Informed retries
+
+Each attempt starts again from the base, but a retry isn't a blind second try (051). Before you
+answer the retry question, forge shows **"The next attempt will be told:"** and the exact
+`# Previous attempt` section the next worker's prompt will end with:
+
+- how the attempt ended (graded, or stopped at the deadline, the spend or token cap, or for
+  memory, with the limit);
+- each grading check's result; why the change didn't apply (G1); the paths outside the allowed
+  paths (G2);
+- the last part of the project's own test output (G4, at most 4,000 characters), and safe
+  diagnosis notes such as how many test runs fit in one attempt.
+
+What is never included: anything from the hidden tests (G5) or from earlier slices' hidden tests
+(G8), beyond the fact that they failed, and anything from the companion's reference. Any output
+line that names a hidden test file or the reference is dropped ("N lines withheld"); if the
+hidden-test list can't be read, the retry gets no section and the question says why. The text
+is kept as `retry-feedback.md` and `.json` in the failed attempt's evidence, the same text goes
+on the tracking issue, and the audit's AU14 checks the next prompt carries exactly it.
+
+If the summary alone won't help (the fix belongs in the spec or tasks), answer `replan`
+instead. A target can turn this off with `FORGE_RETRY_FEEDBACK=off`.
+
 ## 7. Put environment changes in planning
 
 An attempt can't change the runtime, the toolchain, dependencies, registries or the lock file.

@@ -380,6 +380,13 @@ FORGE_GITHUB_ISSUES=off
   so, and a run keeps the setting it started with. Free models may handle requests differently
   from paid ones, and some train on request data (OpenCode then asks your organisation to allow
   it), so decide per target.
+- **Retries are told why the last attempt failed** (051). When you approve a retry, the next
+  worker's prompt ends with a `# Previous attempt` section: how the attempt ended, the grading
+  checks' results, paths outside the allowed paths, and the end of the project's own test output
+  (G4). Nothing from the hidden tests (G5, G8) or the reference is ever included. The retry
+  question shows you the exact text first ([strategies: informed retries](strategies.md#informed-retries)).
+  Set `FORGE_RETRY_FEEDBACK=off` to give retries the same prompt as the first attempt; a run
+  keeps the setting it started with.
 - **The target repository can't be this one or any target's companion.** The pilot refuses
   with `TARGET_IS_CANARY`.
 

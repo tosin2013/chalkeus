@@ -1,5 +1,19 @@
 # Release notes
 
+## Informed retries (051)
+
+- **A retry is told why the last attempt failed.** When you approve a retry, the next worker's
+  prompt ends with a `# Previous attempt` section: how the attempt ended, the grading checks'
+  results, paths outside the allowed paths, and the end of the project's own test output (G4).
+  Nothing from the hidden tests or the reference is ever included
+  ([strategies: informed retries](strategies.md#informed-retries)).
+- The retry question shows **"The next attempt will be told:"** with the exact text, also posted
+  on the tracking issue (inside a longer code fence now, so the summary's own fence can't break
+  it). The text is kept in the failed attempt's evidence as `retry-feedback.md` and `.json`.
+- A new audit row, **AU14**, checks every retry prompt carries exactly the recorded summary. Runs
+  without a retry, and runs started before this release, get no AU14 row.
+- On by default; `FORGE_RETRY_FEEDBACK=off` in a target's profile turns it off.
+
 ## spec-status 0.6.1
 
 - **The gate's spec-status is now 0.6.1** (was 0.4.1). It reads a `Description`, `Outcome` or
