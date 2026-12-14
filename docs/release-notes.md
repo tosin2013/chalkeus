@@ -1,5 +1,17 @@
 # Release notes
 
+## OpenCode 2.5.1, and a watch on new releases
+
+- **The worker image runs OpenCode 2.5.1** (was 2.3.2), the same as the host after
+  `opencode upgrade`. Since 2.4.0 OpenCode Go is reached through the one **OpenCode** login, and
+  2.4.6 to 2.5.1 fix tool calls and report OpenCode Go plan refusals as `provider.go-access`
+  ([changelog](https://opencode.ai/changelog)).
+- **`forge doctor` compares the two**: an `opencode` row (the host's version against the
+  worker's pin) and an `opencode release` row (whether a newer OpenCode is out).
+- **The `opencode-watch` workflow** checks once a day and opens an issue for each new release,
+  with the six pin values computed from that release's own files. A human moves the pin in a
+  reviewed PR; the workflow never edits it.
+
 ## Model profiles (052)
 
 - **A model list per target.** `FORGE_MODELS` in a target's profile lists the models its
@@ -111,9 +123,9 @@ To do:
 
 Applies to runs started after the upgrade; open issues keep their text.
 
-## Free models per target, and OpenCode 2.3.2
+## Free models per target, and OpenCode release 2.3.2
 
-- The worker image runs **OpenCode 2.3.2**. Attempt reports now record the OpenCode version the
+- The worker image ran OpenCode release **2.3.2** (now 2.5.1, above). Attempt reports now record the OpenCode version the
   worker actually ran (it said 2.2.7 whatever the image held).
 - **`FORGE_ALLOW_FREE_MODELS=on`** in a target's profile lets that target's worker and test
   author use OpenCode's free models, which the image otherwise turns off. Off by default; the mode

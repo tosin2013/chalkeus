@@ -6,10 +6,10 @@ import "testing"
 func TestApproveCommandModel(t *testing.T) {
 	for in, want := range map[string][2]string{
 		"/approve retry model=opencode-go/glm-5.4": {"/approve retry", "opencode-go/glm-5.4"},
-		"/approve retry":                           {"/approve retry", ""},
-		"/approve retry model=":                    {"/approve retry model=", ""},
-		"/approve mode model=x/y":                  {"/approve mode model=x/y", ""},
-		"/approve retry please":                    {"/approve retry please", ""},
+		"/approve retry":          {"/approve retry", ""},
+		"/approve retry model=":   {"/approve retry model=", ""},
+		"/approve mode model=x/y": {"/approve mode model=x/y", ""},
+		"/approve retry please":   {"/approve retry please", ""},
 	} {
 		cmd, m := approveCommand(in)
 		if cmd != want[0] || m != want[1] {

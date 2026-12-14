@@ -15,9 +15,9 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/tosin2013/chalkeus/internal/author"
+	"github.com/tosin2013/chalkeus/internal/catalog"
 	"github.com/tosin2013/chalkeus/internal/checks"
 	"github.com/tosin2013/chalkeus/internal/cluster"
-	"github.com/tosin2013/chalkeus/internal/catalog"
 	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/fixture"
 	"github.com/tosin2013/chalkeus/internal/gate"
