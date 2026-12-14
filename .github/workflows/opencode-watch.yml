@@ -1,0 +1,70 @@
+# OpenCode watch: once a day, compare the worker's pinned OpenCode (pilot/pins.env) with the
+# latest OpenCode release. When a newer one is out, open an issue (once per release) with its
+# changelog link and the six pin values computed from the release's own files, so a human can
+# move the pin in a reviewed PR. Pins are build inputs and are never bot-edited (see
+# pilot-images.yml). When the pin catches up, the open watch issues are closed.
+name: opencode-watch
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the pin with the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pinned=$(grep -E '^OPENCODE_VERSION=' pilot/pins.env | cut -d= -f2)
+          repo=$(grep -E '^OPENCODE_RELEASE=' pilot/pins.env | cut -d= -f2 | cut -d@ -f1)
+          latest=$(gh api "repos/${repo}/releases/latest" --jq .tag_name)
+          latest=${latest#v}
+          echo "pinned ${pinned}, latest ${latest}"
+          prefix="OpenCode watch:"
+          if [ "${latest}" = "${pinned}" ] || [ "$(printf '%s\n%s\n' "${pinned}" "${latest}" | sort -V | tail -1)" = "${pinned}" ]; then
+            for n in $(gh issue list --state open --search "in:title \"${prefix}\"" --json number --jq '.[].number'); do
+              gh issue close "${n}" --comment "The worker now pins OpenCode v${pinned}."
+            done
+            exit 0
+          fi
+          title="${prefix} OpenCode v${latest} is out (the worker pins v${pinned})"
+          if [ -n "$(gh issue list --state all --search "in:title \"${title}\"" --json number --jq '.[].number')" ]; then
+            echo "issue already exists"; exit 0
+          fi
+          work=$(mktemp -d)
+          gh release download "v${latest}" -R "${repo}" -D "${work}" -p opencode-linux-x64.tar.gz -p opencode-linux-arm64.tar.gz -p SHA256SUMS
+          (cd "${work}" && grep -E ' opencode-linux-(x64|arm64)\.tar\.gz$' SHA256SUMS | sha256sum -c -)
+          asset() { grep -E " opencode-linux-$1\.tar\.gz$" "${work}/SHA256SUMS" | cut -d' ' -f1; }
+          bin() { mkdir -p "${work}/$1" && tar -xzf "${work}/opencode-linux-$1.tar.gz" -C "${work}/$1" && sha256sum "$(find "${work}/$1" -type f -name opencode)" | cut -d' ' -f1; }
+          body="${work}/body.md"
+          fence='```'
+          {
+            echo "OpenCode **v${latest}** is out; the worker image pins **v${pinned}**."
+            echo "Changelog: https://opencode.ai/changelog (and https://github.com/${repo}/releases/tag/v${latest})"
+            echo
+            echo "To move the pin, in a PR (checksums verified against the release's SHA256SUMS):"
+            echo
+            echo "${fence}"
+            echo "OPENCODE_VERSION=${latest}"
+            echo "OPENCODE_SHA256_AMD64=$(bin x64)"
+            echo "OPENCODE_SHA256_ARM64=$(bin arm64)"
+            echo "OPENCODE_RELEASE=${repo}@v${latest}"
+            echo "OPENCODE_ASSET_SHA256_AMD64=$(asset x64)"
+            echo "OPENCODE_ASSET_SHA256_ARM64=$(asset arm64)"
+            echo "${fence}"
+            echo
+            echo "Then: read the changelog's upgrade notes; update the version in docs/providers.md and"
+            echo "docs/harnesses.md and add a release note. After merge, merge the images.lock PR the"
+            echo "pilot-images workflow opens, run \`opencode upgrade\` on the host (\`forge doctor\`"
+            echo "compares the two), \`./chalkeus forge up\`, and one fixture run before a target run."
+          } > "${body}"
+          gh issue create --title "${title}" --body-file "${body}"

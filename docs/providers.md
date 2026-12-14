@@ -1,6 +1,6 @@
 # Model providers
 
-The pilot's worker runs **OpenCode** (v2.3.2, pinned in `pilot/pins.env`). OpenCode is the
+The pilot's worker runs **OpenCode** (v2.5.1, pinned in `pilot/pins.env`). OpenCode is the
 default and the only harness supported in this release; other harnesses are listed in
 [harnesses.md](harnesses.md). This page covers which model providers work and how to
 configure one.
@@ -57,7 +57,9 @@ What it does:
   - a key file outside `~/.config/opencode/`, or one not named `*_api_key`.
 - **Won't overwrite** an existing worker config unless you pass `--force`.
 
-Your host OpenCode version may differ from the worker's (v2.3.2). If the worker fails on
+Your host OpenCode version may differ from the worker's (v2.5.1). `./chalkeus forge doctor`
+compares the two, and says when a newer OpenCode is out; the `opencode-watch` workflow also
+opens an issue for each new release, with the pin values to move to. If the worker fails on
 config that works on your machine, compare against the format in option B.
 
 A model your host's OpenCode knows can be unknown to the worker's: the attempt then fails at

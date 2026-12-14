@@ -1,8 +1,8 @@
 package config
 
 import (
-	"github.com/tosin2013/chalkeus/internal/scm/bitbucket"
 	"fmt"
+	"github.com/tosin2013/chalkeus/internal/scm/bitbucket"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -77,8 +77,8 @@ type Target struct {
 	Models []string
 	// Private on|off (052): a private target never uses a free or contributor model and its
 	// results appear in `forge models` only when it is named. Off by default.
-	Private string
-	ProposeLabel    string // the label that proposes an item to step mode (021; default DefaultProposeLabel)
+	Private      string
+	ProposeLabel string // the label that proposes an item to step mode (021; default DefaultProposeLabel)
 	// ProposeLabelDefault is true when the profile sets no label, so step mode uses the default
 	// (and says so if issues still carry OldProposeLabel, 027 FR-007).
 	ProposeLabelDefault bool

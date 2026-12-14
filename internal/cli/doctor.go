@@ -71,6 +71,14 @@ func runDoctor(cmd *cobra.Command, _ []string) error {
 		st, det := doctor.SpecRow(specVersion(), pins["SPEC_VERSION"])
 		r.Add("host", "spec-status", st, det)
 	}
+	if pins, err := paths.ReadEnv(l.Pins); err == nil && pins["OPENCODE_VERSION"] != "" {
+		st, det := doctor.OpenCodeHostRow(hostOpenCodeVersion(), pins["OPENCODE_VERSION"])
+		r.Add("host", "opencode", st, det)
+		repo, _, _ := strings.Cut(pins["OPENCODE_RELEASE"], "@")
+		latest, lerr := latestOpenCode(ctx, repo)
+		st, det = doctor.OpenCodeLatestRow(pins["OPENCODE_VERSION"], latest, lerr)
+		r.Add("host", "opencode release", st, det)
+	}
 
 	// Profile.
 	cfg, err := config.Load(l.Root, false, false)
