@@ -1,7 +1,15 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.51.1 → 1.51.2 (this revision)
+Version change: 1.51.2 → 1.52.0 (this revision)
+Bump rationale: MINOR — a new planned spec, 050 (model catalogue awareness).
+Changes this revision (owner go-ahead 2026-12-14):
+  - 050 added [planned]: owner-approved model lists per target, checked and priced against
+    models.opencode.ai, a model per attempt, and OpenCode Go allowance read-out.
+Specs affected: 050 (new)
+Open questions added/resolved: none
+
+Prior: Version change: 1.51.1 → 1.51.2
 Bump rationale: PATCH — notes only: 041 and 011 record the safe item-event schema (JSONL in
   laptop mode, conditions and Kubernetes Events in cluster mode).
 Changes this revision (owner go-ahead 2026-12-07):
@@ -3716,6 +3724,64 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   scope was set on 2026-11-26 without it, so it is not part of 013). Added 2026-12-03 from the
   spec-status issues reconciliation.
 
+### 050 — Model catalogue awareness: owner-approved model lists, checked against models.opencode.ai, a model per attempt  [status: planned]
+
+- **Description:** Let forge read OpenCode's public model catalogue (`models.opencode.ai`) and
+  use it to check, price and choose among models the owner has approved for a target, so a
+  target is no longer tied to one global `FORGE_MODEL`. The worker still fetches nothing: forge
+  writes the chosen model, as declared in the catalogue snapshot, into the worker's
+  `opencode.json`.
+- **Outcome:**
+  - Part 1 (aware): a target profile names an ordered list of approved models
+    (`FORGE_MODELS`); doctor reads the catalogue and shows, per model, tool support, context,
+    price (with time-of-day multipliers), release date and status, and warns when a model
+    is deprecated, can't call tools, or isn't in the catalogue.
+  - Part 2 (a model per attempt): each attempt runs one model from the list, the cheapest that
+    passes the checks first; a retry offers the next one up. The mode approval and the retry
+    question name the model and its price, so the owner approves the model as they approve the
+    cap. Forge writes the model into the attempt's `opencode.json` from the catalogue snapshot,
+    so a model the worker's OpenCode release doesn't list (SubQ Savant 1.4 on 2.3.2) still runs.
+  - Part 3 (subscription allowance): for OpenCode Go, doctor and the mode approval show what is
+    left of the 5-hour, weekly and monthly limits (Go's usage endpoint), and forge pauses before
+    an attempt that wouldn't fit instead of failing it halfway.
+- **Scope (in):**
+  - a catalogue reader with a cached snapshot recorded in each run's evidence (the run keeps
+    the snapshot it started with, as it keeps its budget, 030);
+  - `FORGE_MODELS` (and a per-target `FORGE_MODEL`) in the target profile, overriding
+    forge.env; the test author stays on the worker's provider (041);
+  - catalogue checks: tools supported, context large enough for the input, not deprecated,
+    price known; the price feeds 043's price-based cap;
+  - writing the chosen model's provider entry (base URL, model ID, limits, price) into the
+    attempt's `opencode.json`;
+  - doctor rows, the mode approval, the retry question, `report.json`, `summary.md`;
+  - Go usage read-out (Part 3) through the provider's usage endpoint with the stored key;
+  - docs (providers, targets), tests with a recorded catalogue.
+- **Scope (out):**
+  - forge adding a model or a provider the owner didn't list, or a model egress host: the
+    catalogue only filters and ranks the owner's list (C-07, C-12);
+  - letting the worker fetch the catalogue (the image keeps `OPENCODE_DISABLE_MODELS_FETCH`);
+  - ranking models by quality or benchmarking them (C-16); the order is the owner's list and
+    the price;
+  - automatic retries on another model without the owner's confirmation;
+  - period budgets across runs (009); usage capture (043).
+- **Depends on:** 030, 043
+- **Governed by:** C-03, C-07, C-12, C-16
+- **Notes:** Added 2026-12-14 (owner idea, Tosin: "chalkeus should be aware of" the
+  catalogue, and switch between models dynamically). What prompted it: documcp 007 US1
+  attempt 1 used its $1 cap on deepseek-v4-pro, which costs 0.66/1.98 per million tokens
+  through `opencode-go/` and 1.74/3.48 through `opencode/`; and a test of
+  `opencode/subq-savant-1.4-free` worked on the owner's host OpenCode 2.4.0 (tool calls,
+  $0) but the worker image can't use it: its OpenCode 2.3.2 doesn't list it, and 2.4.0's
+  built-in list doesn't either, since new models arrive through the catalogue fetch the image
+  turns off. The catalogue (about 13 MB, 334 providers; 55 `opencode-go` models on
+  2026-12-14, 16 deprecated, 6 without tool calling) has per model: capabilities (tools,
+  reasoning), limits, price, `multipliers`, release date and `status`; it has no account
+  usage, which Part 3 reads from the provider. Free and `-contributor` models may train on
+  requests, so the owner's list is per target (`FORGE_ALLOW_FREE_MODELS` stays the opt-in;
+  never for a private target). Relations: issue #313 (per-target caps) is the first step;
+  039's OAuth logins have no per-token price and run on the token cap (043); 047 may later
+  propose list changes from repeated failures, which the owner approves.
+
 ## Open Questions
 
 - Q1 — Final project name and repo location (new repo vs. inside the spec-status
@@ -3921,4 +3987,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.51.2 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-07
+**Version**: 1.52.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
