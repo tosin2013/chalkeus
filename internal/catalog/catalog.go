@@ -183,17 +183,18 @@ var download = func(ctx context.Context) ([]byte, error) {
 	return raw, nil
 }
 
-// Snapshot is the part of the catalogue a run used, kept in its evidence as catalog.json.
+// Snapshot is the part of the catalogue a run used, kept in its evidence as catalog.json. It holds
+// no address: the catalogue's host is also a model host, and AU08 refuses model hosts in evidence
+// (the catalogue is always URL).
 type Snapshot struct {
 	FetchedAt string           `json:"fetched_at"`
 	Source    string           `json:"source"`
-	URL       string           `json:"url"`
 	Entries   map[string]Entry `json:"entries"`
 }
 
 // SnapshotOf keeps the entries of models.
 func (c *Catalog) SnapshotOf(models []string) Snapshot {
-	s := Snapshot{FetchedAt: c.Fetched.Format(time.RFC3339), Source: c.Source, URL: URL, Entries: map[string]Entry{}}
+	s := Snapshot{FetchedAt: c.Fetched.Format(time.RFC3339), Source: c.Source, Entries: map[string]Entry{}}
 	for _, m := range models {
 		if e, ok := c.models[m]; ok {
 			s.Entries[m] = e

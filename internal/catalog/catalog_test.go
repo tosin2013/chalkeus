@@ -2,9 +2,11 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/tosin2013/chalkeus/internal/config"
@@ -45,8 +47,13 @@ func TestParseAndFlags(t *testing.T) {
 		t.Fatalf("opencode-go models = %d", got)
 	}
 	s := c.SnapshotOf([]string{"deepseek/deepseek-v4-pro", "x/y"})
-	if len(s.Entries) != 1 || s.URL != URL {
+	if len(s.Entries) != 1 {
 		t.Fatalf("snapshot: %+v", s)
+	}
+	// The snapshot goes into evidence; the catalogue's host is a model host there (AU08).
+	raw, _ := json.Marshal(s)
+	if strings.Contains(string(raw), "://") || strings.Contains(string(raw), "opencode.ai") {
+		t.Fatalf("the snapshot holds an address: %s", raw)
 	}
 }
 
