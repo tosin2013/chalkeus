@@ -1,7 +1,14 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.55.2 → 1.56.0 (this revision)
+Version change: 1.56.0 → 1.56.1 (this revision)
+Bump rationale: PATCH — clarification of 055 (owner, 2026-12-15): OpenCode on its own is the
+  comparison arm; the primary measure is how often the owner interacts; every interaction is
+  logged by kind, and the mechanical ones become an automation list.
+Specs affected: 055
+Open questions added/resolved: none
+
+Prior: Version change: 1.55.2 → 1.56.0
 Bump rationale: MINOR — three new planned specs (053, 054, 055) and a material scope change to
   046, from an outside review of Chalkeus's claims (2026-12-15).
 Changes this revision (owner decision 2026-12-15):
@@ -4119,16 +4126,28 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   tests, reference changes, approvals, evidence) costs time of its own. Before more features, measure
   it: the same kind of work done with a normal coding agent and through Chalkeus, compared on what
   matters to the owner, which is hands-on time, not elapsed time.
-- **Outcome:** a written result in `docs/` (an experiment report) and a decision recorded in this
-  roadmap, from these rules (owner-proposed targets, 2026-12-15): saves 30% or more human effort
+- **Outcome:** a written result in `docs/` (an experiment report), an **automation list** (below),
+  and a decision recorded in this roadmap. The primary measure is how often the owner had to
+  interact: Chalkeus wins if the owner interacts with it less than with the plain agent for the same
+  result, even counting the work of proving hidden tests (owner, 2026-12-15). The decision follows
+  these rules (owner-proposed targets, 2026-12-15): saves 30% or more human effort
   without reducing quality, so continue Chalkeus as a delivery platform; comparable effort with
   substantially fewer defects, so use it for important changes only; more effort but valuable
   comparative evidence, so keep it as an evaluation platform; more effort without meaningful
   quality improvement, so stop investing in the delivery workflow.
 - **Scope (in):**
   - **tasks:** about 10 comparable documcp tasks (similar size and kind), each from the same base
-    commit, split between a normal coding agent with the owner's usual review and Chalkeus; documcp
-    007 US2 is the first Chalkeus sample (baseline);
+    commit, split between the two arms; documcp 007 US2 is the first Chalkeus sample (baseline);
+  - **the comparison arm is OpenCode on its own** (owner, 2026-12-15): the same harness and the same
+    models the Chalkeus worker uses, run on the owner's machine with the same spec, plan and tasks,
+    then the owner's usual review and merge. Only the workflow differs, so the result isn't a model
+    comparison;
+  - **every interaction is logged with its kind:** a decision only a human should make (approve the
+    mode, choose a retry model, review and merge), or a mechanical step (fix the infrastructure,
+    re-run a command, repair a reference, answer a question the tool could have answered itself);
+  - **the automation list:** every mechanical interaction from either arm, grouped and counted, each
+    with the item that would remove it (existing or new). It is the experiment's second product:
+    what really needs to be automated, ranked by how often it interrupted the owner;
   - **measures, per task and workflow:** the owner's hands-on minutes; unattended execution time;
     the number of interruptions (each time the owner had to act: approvals, questions, fixes); time
     spent troubleshooting infrastructure (counted apart, since it should fall as forge matures, and
@@ -4143,7 +4162,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Governed by:** C-12, C-16
 - **Notes:** From two outside reviews (2026-12-15). The second: "The next milestone should be an
   experiment, not another feature … My biggest concern is that you are becoming an operator of the
-  automation instead of a beneficiary of it." It withdrew its own "fast mode" proposal: hidden tests
+  automation instead of a beneficiary of it." The owner set the win condition: fewer interactions
+  with the harness, even with tests to prove, and OpenCode alone as the other arm. It withdrew its own "fast mode" proposal: hidden tests
   stay. The owner's own rule applies: agents must produce value; if engineering them costs more than
   they give back, they aren't useful. Hold on 053 and 054 until this reports; work already in
   progress (041, 051, 052, 026) is finished only as far as the experiment needs.
@@ -4353,4 +4373,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.56.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-15
+**Version**: 1.56.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-15
