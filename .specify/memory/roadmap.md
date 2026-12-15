@@ -1,7 +1,22 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.55.1 → 1.55.2 (this revision)
+Version change: 1.55.2 → 1.56.0 (this revision)
+Bump rationale: MINOR — two new planned specs (053, 054) and a material scope change to 046,
+  from an outside review of Chalkeus's claims (2026-12-15).
+Changes this revision (owner decision 2026-12-15):
+  - 053 added [planned]: a mutation check for hidden tests. Deliberately wrong variants of the
+    reference change must fail the tests; the share they reject is the tests' kill score. Moves
+    "mutation testing" out of 041's Scope (out) (annotated there, not deleted).
+  - 054 added [planned]: benchmark mode. Replays a frozen item (snapshot, spec, hidden tests,
+    budget, retry policy, worker image) across several models, repeated N times, so 052's
+    results become comparable; facts only, no ranking (C-16).
+  - 046 scope (in) widened: human effort next to machine spend, so the report can give the
+    total cost per accepted change (counted human decisions; owner-declared minutes, optional).
+Specs affected: 041 (annotation), 046, 053, 054
+Open questions added/resolved: none
+
+Prior: Version change: 1.55.1 → 1.55.2
 Bump rationale: PATCH — status transition: 047 planned → specced, with its Spec dir.
 Changes this revision (owner go-ahead 2026-12-14):
   - 047 → specced: spec in specs/047-lessons-loop (plan and tasks to follow). Implementation
@@ -3157,7 +3172,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
       hidden files without running a test; for jest, a run whose name filter matches no test)
       catches failures while imported modules load. So a file that can't load is caught in
       seconds, not after a proof run.
-- **Scope (out):** mutation testing and patch-coverage scores (later, if loose tests show up);
+- **Scope (out):** ~~mutation testing~~ (moved to 053, 2026-12-15) and patch-coverage scores (later, if loose tests show up);
   multi-agent swarms for drafting (Paradigm 3, 2026-11-24: teams lost to one agent at a matched
   budget in 54 of 70 comparisons); showing hidden-test failure output (040).
 - **Depends on:** 014, 024
@@ -3700,6 +3715,14 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
     per item appear as counts, since "how often was the first pass not enough" is the point;
   - docs: how to read the report and what each number does not mean (`docs/operator-guide.md` section 10,
     `docs/strategies.md`).
+  - **human effort next to machine spend (added 2026-12-15):** per item, the number of human
+    decisions the evidence records (mode and retry approvals, model choices, merges of the item's
+    and the hidden tests' pull requests, replans), and, where the owner declared them, human minutes
+    (writing or reviewing hidden tests, a reference change, reviewing the change). Declared minutes
+    live in a file the owner writes (`effort.jsonl` beside the evidence, one line per entry: item,
+    slice, minutes, what), never inferred; with them the report prints the **total cost per accepted
+    change** as machine dollars plus declared minutes (and, if the owner sets an hourly rate, their
+    cost), marked "partial" for items without declared effort. Waiting time (above) is not effort.
 - **Scope (out):** a dashboard or any hosted view; exporting to a collector (007); posting the report on
   GitHub (the operator may paste it); budgets or limits from the report (009); judging whether the
   delivered code is good (C-16); comparing models or setting a "right" number; reading evidence outside the
@@ -3715,7 +3738,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   attempt, events with timestamps, 033's diagnosis, the audit) but nothing joins runs of one item or says
   how long a human held the run up. documcp is the live example: item 001's US2 slice took four runs (`20261126T040031Z`, `T160519Z`, `T171855Z`, `T195445Z`; documcp issues #219, #220, #222, #223), two with real attempts of about 285,000 and 234,000 tokens and two with 0 tokens, all at `$0.0`. Nothing shows in one place what the slice cost or how long it waited on the owner, and those evidence folders live on the Mac only, which is why my own review could not verify the cause of the 0-token runs. 046's `--out` is meant to close that. Relates to 043 (the cost fields; its
   usage record makes 046's dollars real), 007 (the same counters later, as metrics), 009 (a budget needs
-  these numbers), 036 (typical times for 040's progress line come from kept evidence), 040, 045 (rework
+  these numbers), 054 (the benchmark reads the same costs), 036 (typical times for 040's progress line come from kept evidence), 040, 045 (rework
   counts) and 047 (the lessons loop reads this data). Does not depend on any of them.
 
 
@@ -4001,6 +4024,89 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   **Added 2026-12-14 (owner):** a results record per model, for research when new models come
   out; kept local, never sent to a provider.
 
+### 053 — Mutation check for hidden tests: wrong variants of the reference must fail them  [status: planned]
+
+- **Description:** 041 proves each hidden test passes on a correct implementation (the reference
+  change) and fails on today's code. That shows a test can tell broken from correct, not that it is
+  complete: a test of `double(5) == 10` passes on an implementation that always returns 10. This
+  item makes deliberately wrong variants of the reference (mutants) and requires the hidden tests to
+  reject them, so a loose test is caught before it grades any attempt.
+- **Outcome:** `./chalkeus forge author prove` (041) also runs the hidden tests against mutants of
+  the reference change and reports a **kill score** per test file and per acceptance criterion: how
+  many mutants of the lines that criterion covers were rejected. Below the target's threshold
+  (`FORGE_MUTATION_MIN`, default 0.6; `off` turns the check off), the proof says `TESTS_LOOSE` and the
+  companion pull request carries the score, so the human reviewing the tests sees it before merging.
+  **Acceptance:** (a) on a fixture item with a deliberately loose hidden test (asserts one value of a
+  computed function), the check reports `TESTS_LOOSE` and names the criterion; tightening the test
+  clears it; (b) the same input gives the same mutants and the same score (seeded, byte-identical
+  report); (c) the test author's session and every build worker never see a mutant, the reference, or
+  which lines were mutated; the author sees only counts per criterion and test file; (d) mutants that
+  don't compile or load are counted apart, never as kills.
+- **Scope (in):**
+  - **deterministic mutants, no model:** rule-based operators applied only to the lines the
+    reference change adds or modifies (flip a comparison or boolean, change a constant, drop a
+    statement, return early with a default value), per language for the catalogue's toolchains
+    (TypeScript and JavaScript first, then Python, Go, Java), with a cap per run and a seed;
+  - run in the grader's sandbox (offline, the same image and budget class as 041's proof), each
+    mutant on its own copy;
+  - the score in the proof's evidence and on the companion pull request; `doctor --target` shows the
+    threshold;
+  - a mutant equivalent to the reference (no test could kill it) is the owner's to mark in the
+    companion repository, by id; marked mutants leave the denominator.
+- **Scope (out):** model-written "plausible wrong implementations" (later, if rule-based mutants
+  prove too easy to kill); mutation scores for the project's own tests; patch-coverage scores;
+  showing mutants or surviving lines to the test author or a worker (C-14); grading attempts by
+  mutation score (attempts are still graded by the hidden tests alone).
+- **Depends on:** 041
+- **Governed by:** C-12, C-14, C-16
+- **Notes:** From an outside review of Chalkeus's claims (2026-12-15): "the reference establishes
+  that the test can distinguish the original implementation from a known solution; test completeness
+  remains an open question," with mutation testing as the remedy. 041 had left mutation testing out
+  "later, if loose tests show up"; the owner chose to plan it now, since 052 and 054 compare models on
+  these tests and a loose test makes every comparison wrong. Mutants are ordinary in test-quality
+  practice (PIT, Stryker, mutmut); the rules here are a small subset, applied to the reference's lines
+  only.
+
+### 054 — Benchmark mode: replay a frozen item across models under the same conditions  [status: planned]
+
+- **Description:** 052's `forge models` records results as they happen, but two runs of one item
+  are rarely comparable: the spec may have been fixed between them (documcp 007 US1 passed only after
+  the planning change in documcp #259), the budget or retry choices differ, and one run is one sample.
+  This item replays an item that is already prepared, frozen, across several models and several
+  repeats, so the owner can compare models on their own work.
+- **Outcome:** `./chalkeus forge bench --target <t> --item NNN [--slice USn] --models <m1,m2,…>
+  --repeat N` runs each model N times on the same frozen inputs and prints, per model: passes out
+  of N, first-attempt passes, which grading checks failed and how often, the spread of minutes,
+  tokens and (where known, 043) dollars. The frozen inputs are recorded once per benchmark: the
+  target's base revision, the hashes of spec, plan and tasks, the hidden tests' revision (and their
+  053 kill score), the budget, the retry policy (none, or a fixed number with 051's feedback), the
+  worker image digest and its OpenCode version. Each run is a normal run folder labelled with the
+  benchmark id; `forge models --bench <id>` reads them.
+  **Acceptance:** (a) on the fixture, two models with `--repeat 2` give four run folders with
+  identical frozen inputs and one bench report; (b) a change to any frozen input between repeats
+  (a new spec commit, a new image) is refused, or starts a new benchmark id; (c) the bench never
+  publishes: no pull request, no status change, no write to the target or its issues; (d) the
+  report is facts only, byte-identical for the same folders, with no ranking or winner.
+- **Scope (in):**
+  - a benchmark is one human approval: the owner approves the plan (models, repeats, the worst-case
+    spend), then attempts run without retry pauses (the retry policy is part of the frozen input);
+  - free and contributor models follow 052's rules (opt-in per target, never a private target);
+  - a private target's benchmark stays on the owner's machine like any evidence;
+  - the report (terminal and `--json`) and its docs: what a difference of one pass in N does not mean.
+- **Scope (out):** a public leaderboard or sharing results anywhere; ranking or recommending a model
+  (C-16); judging the code beyond the hidden tests; benchmarking items without proven hidden tests
+  (041); live-model evaluation of the target's own AI features (C-16); changing a target's model list
+  from the results (the owner edits `FORGE_MODELS`, C-07).
+- **Depends on:** 052, 041
+- **Governed by:** C-04, C-12, C-14, C-16
+- **Notes:** From the same outside review (2026-12-15): "there is an important distinction between
+  collecting historical results and running controlled experiments … a credible benchmark needs frozen
+  repository snapshots, identical specifications, identical budgets, consistent environments,
+  controlled retry policies and repeated trials." C-16 keeps grading deterministic and offline; the
+  benchmark compares how build workers do against those deterministic tests, with no ranking, as 052's
+  results do. 053 makes the tests worth comparing on; 043 makes the dollars real; 046 reads the same
+  costs.
+
 ## Open Questions
 
 - Q1 — Final project name and repo location (new repo vs. inside the spec-status
@@ -4206,4 +4312,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.55.2 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-14
+**Version**: 1.56.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-15
