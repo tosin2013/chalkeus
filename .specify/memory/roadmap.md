@@ -1,7 +1,18 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.56.0 → 1.56.1 (this revision)
+Version change: 1.56.1 → 1.57.0 (this revision)
+Bump rationale: MINOR — a new planned spec, 056 (grader parity), from documcp 007 US1 and US2.
+Changes this revision (owner decision 2026-12-15):
+  - 056 added [planned, on hold until 055 reports]: when the project's own tests fail in the
+    grader, forge tells a grader failure (out of memory, killed, timed out, fails on the base too)
+    from a code failure by itself, can confirm with the project's own CI, and calibrates each
+    target's grader against its CI. Evidence: US2's REFERENCE_BROKEN was the grader's 2Gi memory
+    limit (jest workers OOM-killed); documcp's CI passed the same change in 49 s.
+Specs affected: 056
+Open questions added/resolved: none
+
+Prior: Version change: 1.56.0 → 1.56.1
 Bump rationale: PATCH — clarification of 055 (owner, 2026-12-15): OpenCode on its own is the
   comparison arm; the primary measure is how often the owner interacts; every interaction is
   logged by kind, and the mechanical ones become an automation list.
@@ -4168,6 +4179,48 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   they give back, they aren't useful. Hold on 053 and 054 until this reports; work already in
   progress (041, 051, 052, 026) is finished only as far as the experiment needs.
 
+
+### 056 — Grader parity: tell grader failures from code failures, confirm with the project's CI, calibrate per target  [status: planned]
+
+- **Description:** The grader is never the project's own CI: it has less memory and CPU, no
+  network, and a different machine. When the project's own tests fail only because of that, the
+  code is fine and the grader says it isn't. That false failure is the most expensive thing forge
+  produces: it burns attempts, leads to wrong replanning, and someone spends an hour finding out.
+  This item makes forge tell such failures apart by itself, check them against the project's own
+  CI when it can, and catch a grader that doesn't fit the project before any item runs.
+- **Outcome:** (1) **classification:** when the project's own tests fail in the grader, the grade
+  and the retry pause say whether it was the grader (a process or test worker killed, out of memory,
+  a timeout, the same test failing on the unchanged base, a test that passes when run alone) or the
+  change, with the evidence for it; (2) **CI fallback (opt-in per target):** for a grader failure of
+  the project's own tests, forge runs the same change through the project's CI in a private place
+  with no secrets and records "passed via CI" or "failed in CI"; hidden tests never leave the
+  sandbox and never fall back; (3) **calibration:** `doctor --target` runs the project's suite on its
+  base in the grader and compares it with its CI (time, memory peak, failures), and says which
+  limit to raise (`FORGE_GRADER_MEMORY`, CPU, deadline) before the first item.
+  **Acceptance:** (a) the documcp 007 US2 reference under a 2Gi grader is classified as a grader
+  failure (out of memory), not `REFERENCE_BROKEN`, and the message names `FORGE_GRADER_MEMORY`;
+  (b) with the fallback on, the same change is recorded "passed via CI"; (c) a real failure (a test
+  that fails in CI too) is still a failure; (d) every fallback is counted in the evidence and the
+  audit, so a grader that keeps falling back is visible.
+- **Scope (in):** reading the pod's own signals (OOMKilled, exit signals, the test runner's
+  "worker terminated" lines); re-running a failed project test alone and on the base, inside the
+  grader; the CI run (a private copy or a no-secret branch, the CI workflow only, deleted after);
+  author `check` and `prove` use the same classification, so a reference is called broken only when
+  CI agrees; the calibration row and its suggested setting.
+- **Scope (out):** hidden tests in CI (C-14); trusting CI for anything but the project's own tests;
+  projects without CI (calibration only); fixing a project's slow tests.
+- **Depends on:** 041, 055
+- **Governed by:** C-02, C-03, C-04, C-14, C-16
+- **Notes:** **On hold (owner decision 2026-12-15):** not to be specced or built until 055
+  reports; it is the first entry of 055's automation list. Evidence from documcp 007: US1's two
+  attempts and planning change (documcp #259) and US2's `REFERENCE_BROKEN` (author prove,
+  2026-12-15) failed on the same registry test with exit status `null`. A private copy of documcp
+  ran the US2 reference through its own CI: passed (94 suites, tests in 49 s). Locally, the grader's
+  exact limits (2 CPU, 2Gi, no swap) reproduced it: jest workers SIGKILLed, 3 suites failed; with
+  4Gi all passed. The node24 toolchain's grader default is 2Gi (`pilot/images/toolchains.json`);
+  documcp now sets `FORGE_GRADER_MEMORY=4Gi`. The owner's idea (2026-12-15): "unless the grader
+  falls back to CI".
+
 ## Open Questions
 
 - Q1 — Final project name and repo location (new repo vs. inside the spec-status
@@ -4373,4 +4426,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.56.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-15
+**Version**: 1.57.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-15
