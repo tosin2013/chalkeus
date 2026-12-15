@@ -2,8 +2,8 @@
 SYNC IMPACT REPORT
 ==================
 Version change: 1.55.2 → 1.56.0 (this revision)
-Bump rationale: MINOR — two new planned specs (053, 054) and a material scope change to 046,
-  from an outside review of Chalkeus's claims (2026-12-15).
+Bump rationale: MINOR — three new planned specs (053, 054, 055) and a material scope change to
+  046, from an outside review of Chalkeus's claims (2026-12-15).
 Changes this revision (owner decision 2026-12-15):
   - 053 added [planned]: a mutation check for hidden tests. Deliberately wrong variants of the
     reference change must fail the tests; the share they reject is the tests' kill score. Moves
@@ -13,7 +13,10 @@ Changes this revision (owner decision 2026-12-15):
     results become comparable; facts only, no ranking (C-16).
   - 046 scope (in) widened: human effort next to machine spend, so the report can give the
     total cost per accepted change (counted human decisions; owner-declared minutes, optional).
-Specs affected: 041 (annotation), 046, 053, 054
+  - 055 added [planned]: the delivery experiment (Chalkeus against a normal coding agent on
+    comparable documcp tasks, measured by the owner's hands-on time). Owner decision: the next
+    milestone is this experiment, not another feature; 053 and 054 are held until it reports.
+Specs affected: 041 (annotation), 046, 053, 054, 055
 Open questions added/resolved: none
 
 Prior: Version change: 1.55.1 → 1.55.2
@@ -4057,9 +4060,11 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   prove too easy to kill); mutation scores for the project's own tests; patch-coverage scores;
   showing mutants or surviving lines to the test author or a worker (C-14); grading attempts by
   mutation score (attempts are still graded by the hidden tests alone).
-- **Depends on:** 041
+- **Depends on:** 041, 055
 - **Governed by:** C-12, C-14, C-16
-- **Notes:** From an outside review of Chalkeus's claims (2026-12-15): "the reference establishes
+- **Notes:** **On hold (owner decision 2026-12-15):** not to be specced or built until 055
+  reports; the entry records the idea only. From an outside review of Chalkeus's claims
+  (2026-12-15): "the reference establishes
   that the test can distinguish the original implementation from a known solution; test completeness
   remains an open question," with mutation testing as the remedy. 041 had left mutation testing out
   "later, if loose tests show up"; the owner chose to plan it now, since 052 and 054 compare models on
@@ -4097,15 +4102,51 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   (C-16); judging the code beyond the hidden tests; benchmarking items without proven hidden tests
   (041); live-model evaluation of the target's own AI features (C-16); changing a target's model list
   from the results (the owner edits `FORGE_MODELS`, C-07).
-- **Depends on:** 052, 041
+- **Depends on:** 052, 041, 055
 - **Governed by:** C-04, C-12, C-14, C-16
-- **Notes:** From the same outside review (2026-12-15): "there is an important distinction between
+- **Notes:** **On hold (owner decision 2026-12-15):** not to be specced or built until 055
+  reports; the entry records the idea only. From the same outside review (2026-12-15): "there is an important distinction between
   collecting historical results and running controlled experiments … a credible benchmark needs frozen
   repository snapshots, identical specifications, identical budgets, consistent environments,
   controlled retry policies and repeated trials." C-16 keeps grading deterministic and offline; the
   benchmark compares how build workers do against those deterministic tests, with no ranking, as 052's
   results do. 053 makes the tests worth comparing on; 043 makes the dollars real; 046 reads the same
   costs.
+
+### 055 — Delivery experiment: does Chalkeus give the owner time back?  [status: planned]
+
+- **Description:** Chalkeus was meant to save the owner's time, and its delivery workflow (hidden
+  tests, reference changes, approvals, evidence) costs time of its own. Before more features, measure
+  it: the same kind of work done with a normal coding agent and through Chalkeus, compared on what
+  matters to the owner, which is hands-on time, not elapsed time.
+- **Outcome:** a written result in `docs/` (an experiment report) and a decision recorded in this
+  roadmap, from these rules (owner-proposed targets, 2026-12-15): saves 30% or more human effort
+  without reducing quality, so continue Chalkeus as a delivery platform; comparable effort with
+  substantially fewer defects, so use it for important changes only; more effort but valuable
+  comparative evidence, so keep it as an evaluation platform; more effort without meaningful
+  quality improvement, so stop investing in the delivery workflow.
+- **Scope (in):**
+  - **tasks:** about 10 comparable documcp tasks (similar size and kind), each from the same base
+    commit, split between a normal coding agent with the owner's usual review and Chalkeus; documcp
+    007 US2 is the first Chalkeus sample (baseline);
+  - **measures, per task and workflow:** the owner's hands-on minutes; unattended execution time;
+    the number of interruptions (each time the owner had to act: approvals, questions, fixes); time
+    spent troubleshooting infrastructure (counted apart, since it should fall as forge matures, and
+    is not mixed into the task's own effort); model spend; defects found after acceptance (review,
+    CI, later use); human rework;
+  - the owner logs hands-on minutes and interruptions as they happen (046's `effort.jsonl` shape:
+    item, slice, minutes, what); spend and unattended time come from the evidence;
+  - the report states what the sample can't show (ten tasks, one project, one operator).
+- **Scope (out):** new features to make the numbers look better during the experiment; comparing
+  models (054); generalising beyond documcp and this owner.
+- **Depends on:** none
+- **Governed by:** C-12, C-16
+- **Notes:** From two outside reviews (2026-12-15). The second: "The next milestone should be an
+  experiment, not another feature … My biggest concern is that you are becoming an operator of the
+  automation instead of a beneficiary of it." It withdrew its own "fast mode" proposal: hidden tests
+  stay. The owner's own rule applies: agents must produce value; if engineering them costs more than
+  they give back, they aren't useful. Hold on 053 and 054 until this reports; work already in
+  progress (041, 051, 052, 026) is finished only as far as the experiment needs.
 
 ## Open Questions
 
