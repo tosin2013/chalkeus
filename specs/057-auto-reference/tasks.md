@@ -62,10 +62,10 @@
 
 ## Phase 7: Polish & cross-cutting
 
-- [ ] T028 [P] Document the command, settings, codes and privacy rules in docs/operator-guide.md and docs/targets.md; add a release-notes entry in docs/release-notes.md (the docs check in internal/cli/docs_test.go must pass)
-- [ ] T029 [P] Update .claude/skills/test-author/SKILL.md and .claude/skills/forge/SKILL.md: when an item has no reference, the owner may run `author reference`; the test author still never sees it
+- [X] T028 [P] Document the command, settings, codes and privacy rules in docs/operator-guide.md and docs/targets.md; add a release-notes entry in docs/release-notes.md (the docs check in internal/cli/docs_test.go must pass)
+- [X] T029 [P] Update .claude/skills/test-author/SKILL.md and .claude/skills/forge/SKILL.md: when an item has no reference, the owner may run `author reference`; the test author still never sees it
 - [ ] T030 Re-pin the grader image after T007 through the pilot-images workflow (images.lock PR) and run `./chalkeus forge up`
-- [ ] T031 Run `go vet ./... && go test ./...` and the grader tests (`python3 -m unittest` in pilot/images/tests); run quickstart steps 1–6 on a test target
+- [X] T031 Run `go vet ./... && go test ./...` and the grader tests (`python3 -m unittest` in pilot/images/tests); run quickstart steps 1–6 on a test target (unit and grader tests done; the live steps are T032)
 - [ ] T032 Live check (FR-014, SC-001, SC-005): build a reference for the next documcp item or slice that needs one; record interactions, spend and duration in 055's log against 007 US3's seven hand-offs
 
 ## Dependencies
