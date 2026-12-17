@@ -4,7 +4,8 @@ SYNC IMPACT REPORT
 Version change: 1.57.0 → 1.58.0 (this revision)
 Bump rationale: MINOR — a new planned spec, 057 (automatic reference change), owner decision.
 Changes this revision (owner decision 2026-12-17):
-  - 057 added [planned, on hold until 055 reports]: when an item needs a reference change and has
+  - 057 added [planned; owner first put it on hold until 055 reports, then lifted the hold the same
+    day to spec it while documcp 007 US3 is proven]: when an item needs a reference change and has
     none, forge writes one in a sandboxed Job with a model other than the workers', checks it with
     the project's own tests and CI (never the hidden tests), and opens it on the companion for a
     human to merge. Today 041's reference is written by the planner, a human or a branch.
@@ -4260,10 +4261,15 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   it); retrying the reference Job automatically more than once; using a worker attempt as the
   reference after the fact (it is graded by the hidden tests: circular); references for items
   without hidden tests.
-- **Depends on:** 041, 052, 055
+- **Depends on:** 041, 052
 - **Governed by:** C-12, C-14, C-16
-- **Notes:** **On hold (owner decision 2026-12-17):** not to be specced or built until 055
-  reports, which should first show whether references pay for themselves. Owner's question
+- **Notes:** **Not on hold (owner decision 2026-12-17):** first held until 055 reports, then the
+  owner chose the same day to spec it now; 055 still measures whether references pay for
+  themselves. **Motivating case, documcp 007 US3 (2026-12-17):** the reference took a separate
+  session that could not commit, a pasted handoff report, the main session opening companion
+  PR #33, an owner review of three design choices the reference session made by guessing what
+  the hidden tests might check, a merge, and `author prove`; a failed proof loops back. Only the
+  review needed the owner's judgement. Owner's question
   (2026-12-17): "for code reference paths should that be automatic … when it determines it needs
   it". Side effect worth measuring in 055: a reference Job that can't pass the project's own tests
   is an early sign the spec or plan isn't buildable, before any graded attempt (documcp 007 US1's
