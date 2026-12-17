@@ -136,7 +136,8 @@ both a hidden-tests pull request and a reference pull request without a command.
 
 - **FR-001**: Forge MUST offer an owner command that builds a reference for one item or slice of
   a target, and refuse with a distinct code when the item already has a reference, is marked
-  `reference: none`, has no hidden tests, or fails readiness.
+  `reference: none`, has no hidden tests (neither merged on the companion nor an open
+  draft pull request for them), or fails readiness.
 - **FR-002**: The reference MUST be built in a sandboxed Job with the same isolation as a build
   worker (no SCM credential, egress only to the model host and declared registries, its own caps
   and deadline) and the same inputs a worker gets (spec, plan, tasks, base).
