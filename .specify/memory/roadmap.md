@@ -1,7 +1,17 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.56.1 → 1.57.0 (this revision)
+Version change: 1.57.0 → 1.58.0 (this revision)
+Bump rationale: MINOR — a new planned spec, 057 (automatic reference change), owner decision.
+Changes this revision (owner decision 2026-12-17):
+  - 057 added [planned, on hold until 055 reports]: when an item needs a reference change and has
+    none, forge writes one in a sandboxed Job with a model other than the workers', checks it with
+    the project's own tests and CI (never the hidden tests), and opens it on the companion for a
+    human to merge. Today 041's reference is written by the planner, a human or a branch.
+Specs affected: 057
+Open questions added/resolved: none
+
+Prior: Version change: 1.56.1 → 1.57.0
 Bump rationale: MINOR — a new planned spec, 056 (grader parity), from documcp 007 US1 and US2.
 Changes this revision (owner decision 2026-12-15):
   - 056 added [planned, on hold until 055 reports]: when the project's own tests fail in the
@@ -4221,6 +4231,45 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   documcp now sets `FORGE_GRADER_MEMORY=4Gi`. The owner's idea (2026-12-15): "unless the grader
   falls back to CI".
 
+
+### 057 — Automatic reference change: forge writes the reference when an item needs one  [status: planned]
+
+- **Description:** 041 proves hidden tests against a reference change (a correct implementation of
+  the item or slice), but the reference is written by the planner, a human or taken from a branch.
+  That manual step was among the costliest of documcp 007: US1's reference needed two fixes
+  (companion #25, #26) and US2's took its own session. A reference is just a correct implementation
+  of the spec, which is what forge's worker already produces, so forge can write it too.
+- **Outcome:** when an item or slice has hidden tests, no reference and no `reference: none`, and
+  is large enough to need one (a threshold on tasks or files, per target; small slices skip it),
+  `author check` (or `author watch`) starts a **reference Job**: a sandboxed run like a worker
+  attempt, on the same spec, plan and tasks, with a model **other than the workers' first model**
+  (052's list; `FORGE_REFERENCE_MODEL`). The result is judged only by the project's own tests in
+  the grader and, with 056, its CI; never by the hidden tests, which would prove the tests against
+  code built to pass them. A passing result is opened on the companion as a reference pull request
+  for a human to merge; then `author prove` runs as today.
+  **Acceptance:** (a) on the fixture, an item with hidden tests and no reference gets a reference PR
+  without a human writing code; (b) the reference Job never sees the hidden tests (a P11-style
+  check) and the workers never see the reference (P11r); (c) a reference that fails the project's
+  own tests is not opened, and the message says the spec or plan may not be buildable yet; (d) the
+  model that wrote the reference is named in its PR and evidence, and is not the workers' first
+  model.
+- **Scope (in):** the "needs a reference" rule and its threshold (`doctor` shows it); the reference
+  Job (sandbox, budget and caps of a worker attempt, its own evidence); the companion PR; reusing
+  056's CI check when the target opts in; the early warning when no reference can be built.
+- **Scope (out):** the reference deciding what the hidden tests assert (the test author never sees
+  it); retrying the reference Job automatically more than once; using a worker attempt as the
+  reference after the fact (it is graded by the hidden tests: circular); references for items
+  without hidden tests.
+- **Depends on:** 041, 052, 055
+- **Governed by:** C-12, C-14, C-16
+- **Notes:** **On hold (owner decision 2026-12-17):** not to be specced or built until 055
+  reports, which should first show whether references pay for themselves. Owner's question
+  (2026-12-17): "for code reference paths should that be automatic … when it determines it needs
+  it". Side effect worth measuring in 055: a reference Job that can't pass the project's own tests
+  is an early sign the spec or plan isn't buildable, before any graded attempt (documcp 007 US1's
+  failed attempts were found only after two). Cost: about one worker attempt per item that needs
+  one.
+
 ## Open Questions
 
 - Q1 — Final project name and repo location (new repo vs. inside the spec-status
@@ -4426,4 +4475,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.57.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-15
+**Version**: 1.58.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-17
