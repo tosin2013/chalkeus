@@ -47,6 +47,9 @@ type ItemGrading struct {
 	// grading/reference.patch for the grader only (never a worker, P11r) and the report must be
 	// mode "reference".
 	Reference []byte
+	// Candidate (057) grades a reference build: the item's own hidden tests are never staged
+	// (Overlay must be empty) and grade.py records G5 as skipped. Earlier slices' tests (G8) stay.
+	Candidate bool
 }
 
 // Deps is where the cache PVC is mounted: read-write in the prefetch Job, read-only in graders,
@@ -137,6 +140,43 @@ func ReferenceMeta(baselineMeta map[string]any, repeats int, focused string, tes
 	return m
 }
 
+// StageItemInputs is the grading Job's input tarball: the base, meta and change, the item's hidden
+// tests (never for a candidate, 057), the 041 reference in reference mode, and earlier slices'
+// hidden tests for G8.
+func StageItemInputs(g ItemGrading, metaPath, outDir string, baseline, reference bool) ([]byte, error) {
+	t := stage.New()
+	if err := t.AddFile("in/base.bundle", g.SnapshotBundle); err != nil {
+		return nil, err
+	}
+	if err := t.AddFile("in/meta.json", metaPath); err != nil {
+		return nil, err
+	}
+	if cb := filepath.Join(outDir, "change.bundle"); !baseline && fileExists(cb) {
+		if err := t.AddFile("in/change.bundle", cb); err != nil {
+			return nil, err
+		}
+	}
+	if g.Candidate && (len(g.Overlay) > 0 || reference) { // 057: a programming error, never staged
+		return nil, fmt.Errorf("a candidate reference must not carry its item's hidden tests or a reference")
+	}
+	if !g.Candidate {
+		if err := t.AddTar("grading/overlay", g.Overlay); err != nil {
+			return nil, err
+		}
+	}
+	if reference { // 041: the reference change, grader only
+		if err := t.AddBytes("grading/reference.patch", g.Reference); err != nil {
+			return nil, err
+		}
+	}
+	for i, e := range g.Earlier { // 026: earlier slices' hidden tests, for G8 (grader only, P11)
+		if err := t.AddTar(fmt.Sprintf("grading/earlier/%d", i), e); err != nil {
+			return nil, err
+		}
+	}
+	return t.Bytes()
+}
+
 // GradeItem runs one grading Job of an item run: the baseline (n = 0) or attempt n. Evidence
 // goes to outDir (run/baseline, or the attempt dir). Any grader trouble is a fail, never a pass.
 func GradeItem(l paths.Layout, c *k8s.Client, rn runner.Runner, run *evidence.Run, imgs map[string]string,
@@ -162,38 +202,7 @@ func GradeItem(l paths.Layout, c *k8s.Client, rn runner.Runner, run *evidence.Ru
 	}
 	var handle *runner.Handle
 	func() {
-		t := stage.New()
-		if err := t.AddFile("in/base.bundle", g.SnapshotBundle); err != nil {
-			fail("grader_error", err)
-			return
-		}
-		if err := t.AddFile("in/meta.json", metaPath); err != nil {
-			fail("grader_error", err)
-			return
-		}
-		if cb := filepath.Join(outDir, "change.bundle"); !baseline && fileExists(cb) {
-			if err := t.AddFile("in/change.bundle", cb); err != nil {
-				fail("grader_error", err)
-				return
-			}
-		}
-		if err := t.AddTar("grading/overlay", g.Overlay); err != nil {
-			fail("grader_error", err)
-			return
-		}
-		if reference { // 041: the reference change, grader only
-			if err := t.AddBytes("grading/reference.patch", g.Reference); err != nil {
-				fail("grader_error", err)
-				return
-			}
-		}
-		for i, e := range g.Earlier { // 026: earlier slices' hidden tests, for G8 (grader only, P11)
-			if err := t.AddTar(fmt.Sprintf("grading/earlier/%d", i), e); err != nil {
-				fail("grader_error", err)
-				return
-			}
-		}
-		tarb, err := t.Bytes()
+		tarb, err := StageItemInputs(g, metaPath, outDir, baseline, reference)
 		if err != nil {
 			fail("grader_error", err)
 			return

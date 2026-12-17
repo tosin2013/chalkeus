@@ -79,7 +79,9 @@ any `./chalkeus forge author` command (including `author watch`, the automatic d
 human starts it in their own terminal), never read a draft workspace or draft evidence, and
 never open the companion's pull requests. When readiness refuses with `HIDDEN_TESTS_UNVERIFIED`, the
 human proves the tests (`author prove`, in their own terminal) or records `reference: none`;
-you only explain the refusal. The same goes for `./chalkeus forge step` (021, step
+you only explain the refusal. When the item has no reference change yet, the human may have forge
+build one with `author reference` (057), also in their own terminal; it opens a companion pull
+request that the human reviews and merges before `author prove`. The same goes for `./chalkeus forge step` (021, step
 mode): it may draft hidden tests, so only the human starts it, in their own terminal. Runs it
 starts are ordinary runs; explain them as usual, and leave every approval to the human.
 

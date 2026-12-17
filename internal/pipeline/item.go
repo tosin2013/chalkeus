@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/tosin2013/chalkeus/internal/cluster"
+	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/diagnose"
 	"github.com/tosin2013/chalkeus/internal/evidence"
 	"github.com/tosin2013/chalkeus/internal/fixture"
@@ -377,20 +378,27 @@ func (p *P) prepareItem(run *evidence.Run) error {
 		_ = run.Save()
 	}
 	overlay := filepath.Join(d, "overlay.tar")
-	if _, err := os.Stat(overlay); err != nil {
+	cand := IsCandidate(run)
+	if _, err := os.Stat(overlay); err != nil && (!cand || !candidateStaged(d)) {
 		cdir, commit, err := fixture.FreshClone(p.host(), p.Target.CompanionRepo, "", 1)
 		if err != nil {
 			return fmt.Errorf("companion repository %s: %v", p.Target.CompanionRepo, err)
 		}
 		dirs, earlier := overlayFolders(run, p.Target.CompanionItemDir(item))
+		// 057: a candidate reference's grader never gets its item's hidden tests (research R2); the
+		// tarball is built only for the record of their paths and hashes (P11, R01), then dropped.
 		tarb, c, err := grader.OverlayDirs(cdir, p.Target.CompanionRepo, commit, dirs, item)
 		if err != nil {
 			_ = os.RemoveAll(cdir)
 			return err
 		}
-		if c.FileCount == 0 {
+		if c.FileCount == 0 && !cand {
 			_ = os.RemoveAll(cdir)
 			return fmt.Errorf("%s has no files under %s/", p.Target.CompanionRepo, strings.Join(dirs, ", "))
+		}
+		if cand {
+			tarb = nil
+			run.State["companion_paths"] = toAnyList(CompanionItemPaths(cdir, p.Target, item))
 		}
 		// 026: each earlier slice's hidden tests, for the grader's G8 (never a worker input, P11).
 		for i, e := range earlier {
@@ -407,6 +415,28 @@ func (p *P) prepareItem(run *evidence.Run) error {
 			}
 		}
 		_ = os.RemoveAll(cdir)
+		if cand {
+			if err := grader.WriteCompanion(run.Dir, c); err != nil { // paths and hashes only, for P11
+				return err
+			}
+			_ = run.Save()
+			if err := os.WriteFile(filepath.Join(d, candidateMarker), nil, 0o600); err != nil {
+				return err
+			}
+		} else if err := prepareOverlayRecord(run, overlay, tarb, c, dirs, earlier); err != nil {
+			return err
+		}
+	}
+	if err := grader.EnsureNamespace(p.L, p.C, p.itemGrading(run), run.ID); err != nil {
+		return err
+	}
+	return p.prepareRest(run)
+}
+
+// prepareOverlayRecord writes the item's hidden tests for the grader and records the companion
+// commit they came from.
+func prepareOverlayRecord(run *evidence.Run, overlay string, tarb []byte, c grader.Companion, dirs, earlier []string) error {
+	{
 		if err := os.WriteFile(overlay, tarb, 0o600); err != nil {
 			return err
 		}
@@ -420,9 +450,11 @@ func (p *P) prepareItem(run *evidence.Run) error {
 		run.State["companion"] = comp
 		_ = run.Save()
 	}
-	if err := grader.EnsureNamespace(p.L, p.C, p.itemGrading(run), run.ID); err != nil {
-		return err
-	}
+	return nil
+}
+
+// prepareRest is the rest of prepareItem: the toolchain probe, the target's proxies, the prefetch.
+func (p *P) prepareRest(run *evidence.Run) error {
 	if err := p.probeToolchain(run); err != nil {
 		return err
 	}
@@ -496,6 +528,40 @@ func (p *P) prefetch(run *evidence.Run) error {
 	p.checks().RunGradingChecks(run, g.NS, g.PrefetchProxyNS)
 	_ = run.Event("prepare", itemOf(run), nil, "prefetch_"+res, "")
 	return err
+}
+
+// 057: a reference build grades a candidate (no hidden tests of its own item; research R2).
+const candidateMarker = "candidate"
+
+// IsCandidate is true for a reference build's run-less record (057).
+func IsCandidate(run *evidence.Run) bool { b, _ := run.State["candidate"].(bool); return b }
+
+// CompanionItemPaths are every companion path of an item that must never reach a reference
+// build's worker (057 R01): the files of its folder (hidden tests of every slice, the acceptance
+// maps), its proofs and its references.
+func CompanionItemPaths(cdir string, t config.Target, item string) []string {
+	var out []string
+	for _, rel := range []string{t.CompanionItemDir(item), t.CompanionProofPath(item, ""), t.CompanionReferencePath(item, "")} {
+		root := filepath.Join(cdir, filepath.FromSlash(rel))
+		root = strings.TrimSuffix(strings.TrimSuffix(root, ".json"), ".patch") // a slice's files sit in a folder of that name
+		for _, r := range []string{root, root + ".json", root + ".patch"} {
+			_ = filepath.WalkDir(r, func(p string, d os.DirEntry, err error) error {
+				if err == nil && !d.IsDir() {
+					if rp, err := filepath.Rel(cdir, p); err == nil {
+						out = append(out, filepath.ToSlash(rp))
+					}
+				}
+				return nil
+			})
+		}
+	}
+	return out
+}
+
+// candidateStaged is true once a candidate's grading inputs were prepared in d.
+func candidateStaged(d string) bool {
+	_, err := os.Stat(filepath.Join(d, candidateMarker))
+	return err == nil
 }
 
 func itemOf(run *evidence.Run) string { item, _ := run.State["item"].(string); return item }
@@ -619,7 +685,7 @@ func (p *P) workerItem(run *evidence.Run) *worker.Item {
 	if m := manifestOf(run); m != nil {
 		fixed = m.Files
 	}
-	return &worker.Item{FreeModels: p.freeModels(run), FixedPaths: fixed, Slice: sliceID, SlicePhases: phases, EarlierPhases: earlierPhases, TestPaths: p.Target.TestPaths, TestsMayChange: mayChange, SnapshotBundle: filepath.Join(p.itemDir(run), "snapshot.bundle"), SnapshotCommit: commit,
+	return &worker.Item{Candidate: IsCandidate(run), FreeModels: p.freeModels(run), FixedPaths: fixed, Slice: sliceID, SlicePhases: phases, EarlierPhases: earlierPhases, TestPaths: p.Target.TestPaths, TestsMayChange: mayChange, SnapshotBundle: filepath.Join(p.itemDir(run), "snapshot.bundle"), SnapshotCommit: commit,
 		SpecDir: specDir, AllowedPaths: allowed, Toolchain: p.Target.Toolchain, TestCommand: p.Target.TestCommand,
 		CommandTimeout: p.commandTimeout(), InputLimit: p.inputLimit(),
 		ProxyNS: proxyNS, ProxyURL: "http://proxy." + proxyNS + ".svc.cluster.local:8888",
@@ -660,7 +726,7 @@ func (p *P) itemGrading(run *evidence.Run) grader.ItemGrading {
 	return grader.ItemGrading{NS: grader.NS(item), SnapshotBundle: filepath.Join(p.itemDir(run), "snapshot.bundle"),
 		Overlay: ov, Earlier: earlier, DeadlineS: deadline, CPU: cpu, Memory: mem, InputLimit: p.inputLimit(),
 		ToolchainImage: image, ToolchainSpec: toolchainSpec(run), Cache: cache, CacheSize: size,
-		PrefetchProxyNS: cluster.PrefetchProxyNS(p.Target.Name)}
+		PrefetchProxyNS: cluster.PrefetchProxyNS(p.Target.Name), Candidate: IsCandidate(run)}
 }
 
 func (p *P) commandTimeout() int {
@@ -691,6 +757,9 @@ func (p *P) baselineMeta(run *evidence.Run) map[string]any {
 	}
 	if len(it.FixedPaths) > 0 { // 029: the base carries the approved manifest change
 		m["fixed_paths"], m["dependency"] = toAnyList(it.FixedPaths), true
+	}
+	if it.Candidate { // 057: the base's own tests must pass; no hidden tests
+		m["candidate"] = true
 	}
 	return grader.BaselineMeta(m)
 }

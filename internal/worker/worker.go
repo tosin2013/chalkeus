@@ -101,6 +101,8 @@ type Item struct {
 	EarlierPhases [][]string
 	// 029: a dependency item's approved manifest files (the grader's G2 fails on any change to them).
 	FixedPaths []string
+	// Candidate (057) marks a reference build: the grader judges it without the item's hidden tests.
+	Candidate bool
 }
 
 // SliceMeta is meta.json's "slice" object for a slice run (contracts/grading.md), nil otherwise.
@@ -521,6 +523,9 @@ func MakeItemInputs(d Deps, run *evidence.Run, task string, n int, clone string)
 	}
 	if len(it.FixedPaths) > 0 { // 029: G2 fails with MANIFEST_CHANGED on any change to them
 		meta["fixed_paths"] = anyStrings(it.FixedPaths)
+	}
+	if it.Candidate { // 057: grade.py never reads the item's hidden tests
+		meta["candidate"] = true
 	}
 	if sd := d.Limits.SoftDeadlineS; sd > 0 { // 030: the watchdog's soft deadline (absent: none)
 		meta["soft_deadline_s"] = sd

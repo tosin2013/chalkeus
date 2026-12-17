@@ -221,6 +221,14 @@ func (d Deps) RunWorkerChecks(run *evidence.Run, imgs map[string]string, task st
 		d.rec(run, "P11", "014 FR-008", ok, "no hidden-test file reaches the worker (ConfigMaps, staged inputs, prompt)", unit, detail)
 		ok, detail = ReferenceAbsent(run.State, cmText.String(), string(promptText), []string{"base.bundle", "meta.json", "prompt.md"})
 		d.rec(run, "P11r", "041 FR-010", ok, "no reference change reaches the worker (path or hash in ConfigMaps or prompt)", unit, detail)
+		if cand, _ := run.State["candidate"].(bool); cand { // 057: a reference build sees no companion file
+			var paths []string
+			for _, x := range l(run.State["companion_paths"]) {
+				paths = append(paths, s(x))
+			}
+			ok, detail = CompanionAbsent(paths, cmText.String(), string(promptText), []string{"base.bundle", "meta.json", "prompt.md"})
+			d.rec(run, "R01", "057 FR-004", ok, "no companion file of the item reaches the reference build (ConfigMaps, staged inputs, prompt)", unit, detail)
+		}
 	}
 	// P06/P07 network, from the probe twin
 	func() {
