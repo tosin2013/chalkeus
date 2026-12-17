@@ -33,7 +33,7 @@ merges it, then runs `author prove` as today.
 **Why this priority**: it removes the handoffs that made up most of the reference work in documcp
 007 (a separate session, a pasted report, a second session opening the PR).
 
-**Independent Test**: on the fixture target, an item with hidden tests and no reference gets a
+**Independent Test**: on a test target (not the fixture, which has no companion), an item with hidden tests and no reference gets a
 reference pull request on the companion without a person writing code, and `author prove` then
 passes against it.
 
@@ -82,7 +82,7 @@ probably aren't buildable yet. Forge says so before any graded worker attempt is
 **Why this priority**: documcp 007 US1 learned this only after two failed worker attempts and a
 planning change.
 
-**Independent Test**: on the fixture, an item whose tasks contradict its spec produces no
+**Independent Test**: on a test target, an item whose tasks contradict its spec produces no
 reference pull request and a message pointing at the spec and plan.
 
 **Acceptance Scenarios**:
@@ -187,7 +187,7 @@ both a hidden-tests pull request and a reference pull request without a command.
   it, review and merge the pull request), down from seven hand-offs for documcp 007 US3.
 - **SC-002**: In 100% of reference Jobs, no hidden test content reaches the Job and the hidden
   tests take no part in grading it (checked on every Job, not sampled).
-- **SC-003**: On the fixture, a forge-written reference lets `author prove` pass for an item
+- **SC-003**: On a test target, a forge-written reference lets `author prove` pass for an item
   whose hidden tests are correct, on the first proof.
 - **SC-004**: An item whose plan cannot satisfy its spec is reported before any graded worker
   attempt is spent.

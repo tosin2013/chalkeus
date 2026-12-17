@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/prompt"
@@ -63,8 +66,13 @@ type WatchEnv struct {
 	// Redraft (`author watch --redraft`, the owner's choice): draft again even when this spec
 	// version already had an automatic draft, for example after a forge fix (F12). Once per item
 	// and slice per watcher process, so a failing draft isn't retried in a loop.
-	Redraft bool
+	Redraft   bool
 	redrafted map[string]bool
+	// BuildReference (057 US4) builds an item's reference change; nil unless the target set
+	// FORGE_REFERENCE_AUTO=on. A pass with nothing to draft builds at most one reference.
+	BuildReference func(ctx context.Context, item, slice string) (*ReferenceRecord, error)
+	// RefNeed gathers the need rule's facts (nil: LoadNeed from the companion).
+	RefNeed func(ctx context.Context, e Env, item, slice, specSHA, status string) (Need, error)
 }
 
 // Outcome of one watcher pass.
@@ -73,6 +81,8 @@ const (
 	PassOpened  = "opened"  // a companion PR opened
 	PassFailed  = "failed"  // a draft failed after its attempts
 	PassStopped = "stopped" // cancelled
+	// PassReference: a reference build ran (057), whatever its result.
+	PassReference = "reference"
 )
 
 // Pass is one poll: it drafts the first eligible item, if any (one at a time, FR-002).
@@ -110,7 +120,84 @@ func Pass(ctx context.Context, w WatchEnv) (string, error) {
 		}
 		return ww.draft(ctx, c.ID, specSHA)
 	}
+	if w.BuildReference != nil {
+		return w.referencePass(ctx, js, cands)
+	}
 	return PassIdle, nil
+}
+
+// referencePass builds the first needed reference (057 US4, research R8): at most one per pass,
+// once per item, slice and spec version whatever its result; small items are skipped.
+func (w WatchEnv) referencePass(ctx context.Context, js string, cands []Candidate) (string, error) {
+	load := w.RefNeed
+	if load == nil {
+		load = LoadNeed
+	}
+	for _, c := range cands {
+		if w.Only != "" && c.ID != w.Only {
+			continue
+		}
+		if ctx.Err() != nil {
+			return PassStopped, nil
+		}
+		sl := ""
+		if w.Slices != nil {
+			sl = w.Slices(js, c.ID)
+		}
+		label := strings.TrimSpace(c.ID + " " + sl)
+		res, err := w.Ready(w.Target, c.ID, sl)
+		if err != nil {
+			return "", err
+		}
+		if res.Decision != "allow" {
+			continue
+		}
+		if prev := PreviousReference(w.EvidenceRoot, w.Target.Name, c.ID, sl, res.SpecSHA256); prev != "" {
+			continue
+		}
+		need, err := load(ctx, w.Env, c.ID, sl, res.SpecSHA256, js)
+		if err != nil {
+			return "", err
+		}
+		if !need.Needed {
+			if need.Small || need.Code == CodeReferenceNoneRecorded {
+				fmt.Fprintf(w.Out, "skip reference %s: %s\n", label, need.Reason)
+			}
+			continue
+		}
+		fmt.Fprintf(w.Out, "reference %s: %s\n", label, need.Reason)
+		rec, err := w.BuildReference(ctx, c.ID, sl)
+		if rec != nil {
+			fmt.Fprintf(w.Out, "reference %s: %s %s\n", label, rec.Code, rec.PRURL)
+		}
+		var ae *Error
+		if err != nil && !errors.As(err, &ae) {
+			return "", err
+		}
+		return PassReference, nil
+	}
+	return PassIdle, nil
+}
+
+// PreviousReference is the id of an earlier reference build of this item, slice and spec version
+// (any result), or "" (057 research R8: no automatic retry). Refusals before a build save no
+// record, so every record here cost a build or its preparation.
+func PreviousReference(evidenceRoot, target, item, slice, specSHA string) string {
+	for _, d := range DraftRoots(evidenceRoot) {
+		root := filepath.Join(filepath.Dir(d), "references", target)
+		entries, _ := os.ReadDir(root)
+		for _, e := range entries {
+			raw, err := os.ReadFile(filepath.Join(root, e.Name(), "reference.json"))
+			if err != nil {
+				continue
+			}
+			var r ReferenceRecord
+			if json.Unmarshal(raw, &r) == nil && r.Item == item && r.Slice == slice && r.SpecSHA256 == specSHA {
+				return r.ID
+			}
+		}
+	}
+	return ""
 }
 
 // skip says why an item isn't eligible ("" if it is) (024 R2).

@@ -119,6 +119,7 @@ func stepCmd() *cobra.Command {
 						return "", err
 					}
 					w.Only = item
+					w.BuildReference = nil // 057: references are built by `author watch` or `author reference` only
 					return author.Pass(ctx, w)
 				},
 				Pilot: func(ctx context.Context, args []string, logPath string) (int, error) {

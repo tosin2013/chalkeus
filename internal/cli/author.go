@@ -169,7 +169,7 @@ func authorWatchCmd() *cobra.Command {
 		}}
 	addTargetFlag(c)
 	requireTarget(c)
-	c.Flags().Bool("once", false, "one pass, then exit (0: nothing to do or a PR opened; 1: a draft failed)")
+	c.Flags().Bool("once", false, "one pass, then exit (0: nothing to do, a PR opened or a reference build ran; 1: a draft failed)")
 	c.Flags().Bool("redraft", false, "draft again, once per item and slice, even when this spec version was already drafted automatically (for example after a forge fix)")
 	return c
 }
@@ -319,10 +319,20 @@ func authorWatchEnv(e author.Env, p *pipeline.P) (author.WatchEnv, error) {
 		slices = slice.CurrentOf
 	}
 	e.Reference, e.LoadReference = p.AuthorReference, author.LoadReference // 041 US3
-	return author.WatchEnv{Env: e, Baseline: p.AuthorBaseline, Status: targetStatus(e.Target), Slices: slices,
+	w := author.WatchEnv{Env: e, Baseline: p.AuthorBaseline, Status: targetStatus(e.Target), Slices: slices,
 		Job: func(ctx context.Context, d *author.Draft, attempt int, prompt string) author.JobRecord {
 			return author.RunJob(ctx, je, d, attempt, prompt)
-		}}, nil
+		}}
+	if e.Target.ReferenceAuto == "on" { // 057 US4: the model rule is checked once, at start
+		if code, why := p.Cfg.ReferenceModelProblem(e.Target); code != "" {
+			return author.WatchEnv{}, Exit(ExitError, "FORGE_REFERENCE_AUTO=on: %s: %s", code, why)
+		}
+		re := referenceEnv(e, p)
+		w.BuildReference = func(ctx context.Context, item, sl string) (*author.ReferenceRecord, error) {
+			return author.Build(ctx, re, item, sl, false, "watch")
+		}
+	}
+	return w, nil
 }
 
 // targetStatus is `spec status --json` of the target's branch, on a fresh clone.

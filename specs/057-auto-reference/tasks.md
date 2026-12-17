@@ -18,7 +18,7 @@
 ## Phase 3: User Story 1 — Forge writes the missing reference and offers it for review (P1) 🎯 MVP
 
 **Goal**: one command builds a reference in the worker's sandbox and opens a companion PR.
-**Independent test**: quickstart step 3 on the fixture: exit 0, `REFERENCE_BUILT`, a companion PR whose file starts with the preamble; `author prove` passes after merge.
+**Independent test**: quickstart step 3 on a test target: exit 0, `REFERENCE_BUILT`, a companion PR whose file starts with the preamble; `author prove` passes after merge.
 
 - [X] T007 [P] [US1] Add the grader `candidate` flag in pilot/images/tools/grade.py: in the attempt flow, when `meta["candidate"]`, `visible_and_hidden` returns after G4 and the earlier-slice check (G8) and adds `G5_hidden_tests: skipped` ("candidate reference: hidden tests not used"); `expected` keeps G5 but `passed` ignores a skipped G5 only in candidate mode; never open `/grading/overlay*` in candidate mode
 - [X] T008 [P] [US1] Grader tests in pilot/images/tests/test_grade_candidate.py: a passing candidate is `pass` with G5 `skipped`; a failing G4 is `fail`; the candidate flow never reads an overlay (a poisoned `/grading/overlay.tar` that would fail if opened)
@@ -48,7 +48,7 @@
 **Independent test**: quickstart step 5: exit 1, `REFERENCE_NOT_BUILT` with failed check ids and the hint; no PR.
 
 - [X] T022 [US3] On a failed or capped build, in internal/author/refbuild.go, return `REFERENCE_NOT_BUILT` or `REFERENCE_CAPPED` with 051's safe summary from internal/retryfeedback (failed check ids, cap, visible test tail; nothing from G5) and the hint "no reference passing the project's own checks could be built; the spec, plan or tasks may not be buildable yet"; open no PR; exit 1 in internal/cli/author.go
-- [ ] T023 [P] [US3] Add fixture item 003 whose tasks contradict its spec: pilot/fixture/specs/003-unbuildable/{spec,plan,tasks}.md and its entry in pilot/fixture/.specify/memory/roadmap.md (the fixture companion gets hidden tests for it), for quickstart step 5 and an e2e test
+- [X] T023 [P] [US3] Cover the unbuildable case without a fixture item (revised: `author` refuses the fixture target, whose runs grade with a built-in hidden test, not a companion): pilot/images/tests/test_grade_candidate.py `test_a_candidate_breaking_the_projects_tests_fails` and internal/author/refbuild_test.go `TestBuildNotBuilt`; the live check is quickstart step 5 on a real target item
 - [X] T024 [US3] Test in internal/author/refbuild_test.go that a not-built result opens no PR, writes `reference.json` with `result: not_built`, and that a second command run for the same spec hash is allowed (owner-driven)
 
 ## Phase 6: User Story 4 — Automatic drafting asks for a reference when one is needed (P3)
@@ -56,16 +56,16 @@
 **Goal**: `author watch` starts reference builds by itself under the owner's opt-in.
 **Independent test**: quickstart step 6: one pass opens both PRs; a second pass starts no second build.
 
-- [ ] T025 [US4] Add a reference pass to `Pass` in internal/author/watch.go: for each candidate item (and current slice) with `ReferenceNeed.needed` and the target's `FORGE_REFERENCE_AUTO=on`, call `Build` with `startedBy: watch` unless a `reference.json` exists for that item, slice and spec hash (any result); no automatic retry (R8)
-- [ ] T026 [US4] Tests in internal/author/watch_test.go: off by default; on → one build; second pass → none; below `FORGE_REFERENCE_MIN_TASKS` → none
-- [ ] T027 [P] [US4] Add `doctor` rows `author/reference model` and, per prepared item, `author/reference need` (needed, or the reason not) in internal/cli/doctor_author.go, with tests in internal/cli/doctor_author_test.go
+- [X] T025 [US4] Add a reference pass to `Pass` in internal/author/watch.go: for each candidate item (and current slice) with `ReferenceNeed.needed` and the target's `FORGE_REFERENCE_AUTO=on`, call `Build` with `startedBy: watch` unless a `reference.json` exists for that item, slice and spec hash (any result); no automatic retry (R8)
+- [X] T026 [US4] Tests in internal/author/watch_reference_test.go: off by default; on → one build; second pass → none; below `FORGE_REFERENCE_MIN_TASKS` → none
+- [X] T027 [P] [US4] Add `doctor` rows `reference model` and, with `--item`, `reference` (from readiness alone: proven, `reference: none`, no hidden tests, or buildable; `author reference` gives the full answer) in internal/cli/doctor_author.go, with tests in internal/cli/doctor_author_test.go
 
 ## Phase 7: Polish & cross-cutting
 
 - [ ] T028 [P] Document the command, settings, codes and privacy rules in docs/operator-guide.md and docs/targets.md; add a release-notes entry in docs/release-notes.md (the docs check in internal/cli/docs_test.go must pass)
 - [ ] T029 [P] Update .claude/skills/test-author/SKILL.md and .claude/skills/forge/SKILL.md: when an item has no reference, the owner may run `author reference`; the test author still never sees it
 - [ ] T030 Re-pin the grader image after T007 through the pilot-images workflow (images.lock PR) and run `./chalkeus forge up`
-- [ ] T031 Run `go vet ./... && go test ./...` and `python3 -m pytest pilot/images/tests -q`; run quickstart steps 1–6 on the fixture
+- [ ] T031 Run `go vet ./... && go test ./...` and the grader tests (`python3 -m unittest` in pilot/images/tests); run quickstart steps 1–6 on a test target
 - [ ] T032 Live check (FR-014, SC-001, SC-005): build a reference for the next documcp item or slice that needs one; record interactions, spend and duration in 055's log against 007 US3's seven hand-offs
 
 ## Dependencies

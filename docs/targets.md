@@ -638,6 +638,51 @@ Every attempt also records **P11r**: neither the reference's path nor its hash i
 ConfigMaps or prompt. It doesn't inspect the staged inputs themselves (a run has no code that
 loads a reference). The audit's AU04 requires it wherever it was recorded.
 
+### Letting forge build the reference
+
+Writing a reference by hand takes a session of its own. `author reference` builds it the way a
+build worker builds a change, in a worker's sandbox from the item's spec, plan and tasks, and
+opens it on the companion for you to review (roadmap 057):
+
+```sh
+./chalkeus forge author reference --target documcp --item 007 --slice US3
+```
+
+- **It never sees the hidden tests and isn't judged by them.** The grader runs G1–G4 and G6–G8
+  as for any attempt (earlier slices' tests stay in G8); G5 is reported as skipped, "not used".
+  Two extra isolation checks are recorded with P01–P11r: **R01**, no companion path in the
+  worker's inputs, ConfigMaps or prompt, and **R02**, no hidden test in the grader's inputs. A
+  failed one discards the build: nothing is graded or published.
+- **A different model.** `FORGE_REFERENCE_MODEL` in the profile (or forge.env), else the second
+  model of `FORGE_MODELS`. It may not be the workers' first model (`REFERENCE_MODEL_SAME`): a
+  reference built by the model that will be graded against it would share its mistakes. The
+  model rules of 052 apply too (provider configured; free models only with the opt-in, never for
+  `FORGE_PRIVATE=on`).
+- **What it opens:** one companion pull request, from the author identity, on a
+  `reference/...` branch, adding `references/NNN.patch` (or `references/NNN/<slice>.patch`). The
+  file starts with a short preamble (`Chalkeus-Reference: v1`, the model, the spec hash, the base
+  commit and the checks that passed) that `git apply` ignores. Review it like any change and
+  merge it; forge never merges. Then run `author prove`, which proves the hidden tests against it.
+- **Evidence:** `references/<target>/<id>/reference.json` beside the drafts: the need, the model,
+  the spend, the isolation rows, the checks, and the patch's hash, size and file count. Never the
+  patch itself, and never a hidden test's name or output.
+- **When it refuses** (exit 10, nothing started): `REFERENCE_EXISTS` (the companion has a current
+  one; `--replace` builds a new one anyway), `REFERENCE_NONE_RECORDED`,
+  `REFERENCE_NO_HIDDEN_TESTS` (neither merged tests nor an open draft PR),
+  `REFERENCE_MODEL_SAME`, `REFERENCE_BASE_FAILS` (the project's tests fail on today's code), and
+  `REFERENCE_ISOLATION`.
+- **When the build fails** (exit 1, no PR): `REFERENCE_NOT_BUILT` or `REFERENCE_CAPPED`, with the
+  same safe summary a retry gets (051): the failed check names, the cap that stopped it, the
+  visible tests' output. A spec, plan or tasks a capable model can't build is worth fixing before
+  any run. Run the command again when you have; forge never retries on its own.
+
+**Automatically.** With `FORGE_REFERENCE_AUTO=on` (default off), each `author watch` pass with
+nothing to draft builds at most one needed reference: an item whose hidden tests are merged or in
+an open draft PR, with no reference or a stale forge-built one, and at least
+`FORGE_REFERENCE_MIN_TASKS` tasks (default 5; smaller items are skipped with the reason). It
+tries once per item, slice and spec version, whatever the result. Step mode never builds one.
+`doctor --target` shows the reference model, and `doctor --item` whether the item needs one.
+
 ### Watching a reference check
 
 `author check` and `author prove` run the reference check as one grader Job in the item's grading
