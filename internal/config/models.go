@@ -25,6 +25,45 @@ func (c *Config) Models(t Target) []string {
 	return nil
 }
 
+// ReferenceModel is the model that builds target t's reference changes (057 research R3): the
+// profile's FORGE_REFERENCE_MODEL, then forge.env's, then the second model of Models(t); "" when
+// there is none.
+func (c *Config) ReferenceModel(t Target) string {
+	if t.ReferenceModel != "" {
+		return t.ReferenceModel
+	}
+	if m := strings.TrimSpace(c.Get("PILOT_REFERENCE_MODEL")); m != "" {
+		return m
+	}
+	if ms := c.Models(t); len(ms) > 1 {
+		return ms[1]
+	}
+	return ""
+}
+
+// ReferenceModelProblem says why target t's reference model can't be used: a code and a reason,
+// or "" when it can. The reference must not share the workers' first model (057 FR-003), and it
+// follows the workers' free-model rules (052).
+func (c *Config) ReferenceModelProblem(t Target) (code, why string) {
+	m, ms := c.ReferenceModel(t), c.Models(t)
+	switch {
+	case m == "":
+		return "REFERENCE_MODEL_SAME", "no reference model: list a second model in FORGE_MODELS or set FORGE_REFERENCE_MODEL; the workers' first model can't write the reference"
+	case len(ms) > 0 && m == ms[0]:
+		return "REFERENCE_MODEL_SAME", fmt.Sprintf("the reference model %s is the workers' first model; set FORGE_REFERENCE_MODEL to another model", m)
+	}
+	if w := c.ProviderProblem(m); w != "" {
+		return "MODEL_PROVIDER", fmt.Sprintf("FORGE_REFERENCE_MODEL %s: %s", m, w)
+	}
+	if IsFreeName(m) && t.Private == "on" {
+		return "MODEL_FREE_PRIVATE", fmt.Sprintf("%s is a free or contributor model (it may train on requests); target %s is private (FORGE_PRIVATE=on) and never uses one", m, t.Name)
+	}
+	if IsFreeName(m) && t.FreeModels != "on" {
+		return "MODEL_FREE", fmt.Sprintf("%s is a free or contributor model (it may train on requests); set FORGE_ALLOW_FREE_MODELS=on in targets/%s.env to allow it", m, t.Name)
+	}
+	return "", ""
+}
+
 // Provider is one provider of the operator's worker OpenCode config.
 type Provider struct {
 	ID      string
