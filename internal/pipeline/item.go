@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/tosin2013/chalkeus/internal/cluster"
+	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/diagnose"
 	"github.com/tosin2013/chalkeus/internal/evidence"
 	"github.com/tosin2013/chalkeus/internal/fixture"
@@ -384,18 +385,20 @@ func (p *P) prepareItem(run *evidence.Run) error {
 			return fmt.Errorf("companion repository %s: %v", p.Target.CompanionRepo, err)
 		}
 		dirs, earlier := overlayFolders(run, p.Target.CompanionItemDir(item))
-		var tarb []byte
-		var c grader.Companion
-		if !cand { // 057: a candidate reference never gets its item's hidden tests (research R2)
-			tarb, c, err = grader.OverlayDirs(cdir, p.Target.CompanionRepo, commit, dirs, item)
-			if err != nil {
-				_ = os.RemoveAll(cdir)
-				return err
-			}
-			if c.FileCount == 0 {
-				_ = os.RemoveAll(cdir)
-				return fmt.Errorf("%s has no files under %s/", p.Target.CompanionRepo, strings.Join(dirs, ", "))
-			}
+		// 057: a candidate reference's grader never gets its item's hidden tests (research R2); the
+		// tarball is built only for the record of their paths and hashes (P11, R01), then dropped.
+		tarb, c, err := grader.OverlayDirs(cdir, p.Target.CompanionRepo, commit, dirs, item)
+		if err != nil {
+			_ = os.RemoveAll(cdir)
+			return err
+		}
+		if c.FileCount == 0 && !cand {
+			_ = os.RemoveAll(cdir)
+			return fmt.Errorf("%s has no files under %s/", p.Target.CompanionRepo, strings.Join(dirs, ", "))
+		}
+		if cand {
+			tarb = nil
+			run.State["companion_paths"] = toAnyList(CompanionItemPaths(cdir, p.Target, item))
 		}
 		// 026: each earlier slice's hidden tests, for the grader's G8 (never a worker input, P11).
 		for i, e := range earlier {
@@ -413,6 +416,10 @@ func (p *P) prepareItem(run *evidence.Run) error {
 		}
 		_ = os.RemoveAll(cdir)
 		if cand {
+			if err := grader.WriteCompanion(run.Dir, c); err != nil { // paths and hashes only, for P11
+				return err
+			}
+			_ = run.Save()
 			if err := os.WriteFile(filepath.Join(d, candidateMarker), nil, 0o600); err != nil {
 				return err
 			}
@@ -528,6 +535,28 @@ const candidateMarker = "candidate"
 
 // IsCandidate is true for a reference build's run-less record (057).
 func IsCandidate(run *evidence.Run) bool { b, _ := run.State["candidate"].(bool); return b }
+
+// CompanionItemPaths are every companion path of an item that must never reach a reference
+// build's worker (057 R01): the files of its folder (hidden tests of every slice, the acceptance
+// maps), its proofs and its references.
+func CompanionItemPaths(cdir string, t config.Target, item string) []string {
+	var out []string
+	for _, rel := range []string{t.CompanionItemDir(item), t.CompanionProofPath(item, ""), t.CompanionReferencePath(item, "")} {
+		root := filepath.Join(cdir, filepath.FromSlash(rel))
+		root = strings.TrimSuffix(strings.TrimSuffix(root, ".json"), ".patch") // a slice's files sit in a folder of that name
+		for _, r := range []string{root, root + ".json", root + ".patch"} {
+			_ = filepath.WalkDir(r, func(p string, d os.DirEntry, err error) error {
+				if err == nil && !d.IsDir() {
+					if rp, err := filepath.Rel(cdir, p); err == nil {
+						out = append(out, filepath.ToSlash(rp))
+					}
+				}
+				return nil
+			})
+		}
+	}
+	return out
+}
 
 // candidateStaged is true once a candidate's grading inputs were prepared in d.
 func candidateStaged(d string) bool {

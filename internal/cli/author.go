@@ -96,7 +96,11 @@ func authorCmd() *cobra.Command {
 		return err
 	})
 	prove.Flags().String("slice", "", "prove one slice's hidden tests (026), e.g. US2")
-	g.AddCommand(start, check, submit, status, prove, authorEvalCmd(), authorWatchCmd())
+	reference := mk("reference", "057: build the item's reference change in a worker's sandbox, judged without the hidden tests, and open it on the companion for review; owner-run", authorReferenceRun)
+	reference.Flags().String("slice", "", "build the reference of one slice (026), e.g. US3")
+	reference.Flags().Bool("replace", false, "build a new reference even though the companion has a current one")
+	reference.Flags().Bool("json", false, "print the reference.json record")
+	g.AddCommand(start, check, submit, status, prove, reference, authorEvalCmd(), authorWatchCmd())
 	return g
 }
 

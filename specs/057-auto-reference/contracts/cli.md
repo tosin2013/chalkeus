@@ -10,11 +10,13 @@
 
 ## Exit codes
 
+The author commands' table (018): 1 for a failed result, 10 for a refusal.
+
 | Exit | Meaning |
 |---|---|
 | 0 | `REFERENCE_BUILT`; PR opened |
-| 1 | a refusal before any Job (`REFERENCE_EXISTS`, `_NONE_RECORDED`, `_NO_HIDDEN_TESTS`, `_MODEL_SAME`, `_BASE_FAILS`, `_ISOLATION`) |
-| 3 | the Job ran and no PR was opened (`REFERENCE_NOT_BUILT`, `REFERENCE_CAPPED`) |
+| 10 | a refusal: nothing was built (`REFERENCE_EXISTS`, `_NONE_RECORDED`, `_NO_HIDDEN_TESTS`, `_MODEL_SAME`, `_BASE_FAILS`, `_ISOLATION`, or the item not ready) |
+| 1 | the build ran and no PR was opened (`REFERENCE_NOT_BUILT`, `REFERENCE_CAPPED`) |
 | 2 | harness or configuration error |
 
 ## Terminal output (example)

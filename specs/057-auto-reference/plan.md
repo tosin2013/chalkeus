@@ -29,7 +29,7 @@ staged), and published as a companion pull request by the test author's identity
 | Principle | How 057 complies | Gate |
 |---|---|---|
 | I. Roadmap is the source of truth | Builds only for items readiness accepts (`spec status`); no scheduling from elsewhere | pass |
-| II. Gates fail closed | Every need rule and isolation check refuses before any Job (`REFERENCE_*` exit 1); an unevaluable check refuses | pass |
+| II. Gates fail closed | Every need rule and isolation check refuses before any Job (`REFERENCE_*` exit 10); an unevaluable check refuses | pass |
 | III. Evidence, not CI | `reference.json` records inputs, model, isolation rows, grader checks, spend; the proof (041) still decides | pass |
 | IV. Least privilege | The worker's own sandbox (no SCM credential, model key only, proxy egress); the hidden tests are not staged to the build's grader; publishing is host-side with the existing companion identity | pass |
 | V. Humans approve, humans merge | The command is `ClassAsk`; PRs are opened, never merged; automatic builds need the owner's `FORGE_REFERENCE_AUTO=on` (R8) | pass |
@@ -84,8 +84,8 @@ docs/ (operator-guide, targets, release-notes)
    (refuse unless needed, or `--replace`) → `ReferenceModelProblem` → `P.BuildReference(dir, id,
    item, res, model)`: prepare as `itemCheck` (baseline must pass its G4: else
    `REFERENCE_BASE_FAILS`), run `worker.RunAttempt` with `run.State` attempt model = reference model,
-   run P01–P11r and R01 on the build namespace before the worker starts (any fail →
-   `REFERENCE_ISOLATION`, the Job is deleted), grade with `ItemGrading.Candidate = true`, run R02 on
+   run P01–P11r and R01 on the build namespace as live worker checks (as for every attempt;
+   any fail → `REFERENCE_ISOLATION`: the build is discarded before grading or publishing), grade with `ItemGrading.Candidate = true`, run R02 on
    the grader's staged inputs → `git diff base graded` host-side in a temp clone → prepend the
    preamble → delete bundle and inputs → open the companion PR → write `reference.json`.
 2. **Grader candidate flag**: `grade.py` attempt flow; in `visible_and_hidden`, when
