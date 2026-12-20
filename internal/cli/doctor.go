@@ -125,6 +125,7 @@ func runDoctor(cmd *cobra.Command, _ []string) error {
 	}
 	doctorModels(ctx, &r, cfg, t) // 052
 	doctorAuthorModel(ctx, &r, cfg, t)
+	doctorReferenceModel(&r, cfg, t) // 057
 	if msg := cluster.OldMessage(cluster.OldPresent()); msg != "" {
 		r.Add("cluster", "old cluster", doctor.Warn, msg+" (027)")
 	}
@@ -228,6 +229,9 @@ func runDoctor(cmd *cobra.Command, _ []string) error {
 		return Code(ExitFail)
 	}
 	r.Readiness(res)
+	if t.CompanionRepo != "" { // 057
+		doctorReferenceNeed(&r, res, 0, t.ReferenceMinTasks)
+	}
 	if res.SpecDir != "" && res.Commit != "" { // 033: research tasks and runtime versions (warnings)
 		var phases []string
 		if res.Slice != nil {

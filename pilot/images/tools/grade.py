@@ -40,6 +40,14 @@ import time
 CHECKS = ["G1_bundle_applies", "G2_allowed_paths", "G3_tasks_checked", "G4_visible_tests", "G5_hidden_tests"]
 TEST_CHECKS = ["G6_tests_changed", "G7_existing_tests_kept"]
 SLICE_CHECKS = ["G8_earlier_slices_kept"]  # 026: only in slice runs with earlier slices
+# 057: a candidate reference is graded by the project's own checks only; its item's hidden tests
+# are never staged or read, and G5 is recorded as skipped with this detail.
+CANDIDATE_G5 = "candidate reference: hidden tests not used (057)"
+
+
+def candidate(meta):
+    """057: grading a candidate reference change (never the item's hidden tests)."""
+    return bool(meta.get("candidate"))
 
 
 def earlier_slices(meta):
@@ -131,7 +139,7 @@ def grade(meta: dict, inp: str = "/in", grading: str = "/grading", work: str | N
                 else:  # the fixture, unchanged
                     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
                     rc, out = run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/"], cwd=repo, env=env)
-                    if add("G4_visible_tests", rc == 0, out):
+                    if add("G4_visible_tests", rc == 0, out) and not candidate(meta):
                         hidden = os.path.join(grading, f"test_hidden_{meta['item_id']}.py")
                         tdir = os.path.join(work, "hidden")
                         os.makedirs(tdir, exist_ok=True)
@@ -143,10 +151,15 @@ def grade(meta: dict, inp: str = "/in", grading: str = "/grading", work: str | N
     expected = CHECKS + (TEST_CHECKS if meta.get("test_command") and meta.get("test_paths") else []) \
         + (SLICE_CHECKS if earlier_slices(meta) else [])
     done = {r["id"] for r in results}
+    if candidate(meta) and "G5_hidden_tests" not in done and all(r["result"] == "pass" for r in results) \
+            and done >= set(expected) - {"G5_hidden_tests"}:
+        results.append({"id": "G5_hidden_tests", "result": "skipped", "detail": CANDIDATE_G5})
+        done.add("G5_hidden_tests")
     for cid in expected:
         if cid not in done:
             results.append({"id": cid, "result": "skipped", "detail": "earlier check failed"})
-    passed = all(r["result"] == "pass" for r in results) and len(results) == len(expected)
+    passed = all(r["result"] == "pass" or (candidate(meta) and r["detail"] == CANDIDATE_G5) for r in results) \
+        and len(results) == len(expected)
     return {"version": 1, "run_id": meta["run_id"], "task": meta["task"], "attempt": int(meta["attempt"]),
             "result": "pass" if passed else "fail", "failure": None,
             "grader_image": os.environ.get("GRADER_IMAGE", "unknown"), "checks": results}
@@ -326,6 +339,8 @@ def visible_and_hidden(meta, grading, repo, add, work=None, base=None):
             return
         if earlier_slices(meta) and not earlier_kept(meta, grading, repo, add):
             return
+        if candidate(meta):  # 057: the item's hidden tests are never read for a candidate
+            return
         ok, why = overlay(grading, repo)
         if not ok:
             add("G5_hidden_tests", False, why)
@@ -371,6 +386,8 @@ def baseline(meta, inp, grading, work, repo):
             # tests run inside the same suite, so their result can't be told apart here.
             add("G5_hidden_tests", "skipped", "not measured: the visible tests fail with the approved manifest change, "
                 "so a run of the whole suite can't tell the hidden tests apart (the failing visible tests are the signal)")
+        elif candidate(meta) and by_id(results, "G4_visible_tests") == "pass" and earlier_ok:
+            add("G5_hidden_tests", "skipped", CANDIDATE_G5)  # 057: never read
         elif by_id(results, "G4_visible_tests") == "pass" and earlier_ok:
             ok, why = overlay(grading, repo)
             if not ok:
@@ -391,7 +408,8 @@ def baseline(meta, inp, grading, work, repo):
     # The base must show there is work: the hidden tests fail on it. 029: for a dependency item,
     # visible tests that fail with the approved change show it too (then G5 isn't measured).
     signal = (by["G4_visible_tests"] == "pass" and by["G5_hidden_tests"] == "pass") or \
-        (bool(meta.get("dependency")) and by["G4_visible_tests"] == "fail" and by["G5_hidden_tests"] == "skipped")
+        (bool(meta.get("dependency")) and by["G4_visible_tests"] == "fail" and by["G5_hidden_tests"] == "skipped") or \
+        (candidate(meta) and by["G4_visible_tests"] == "pass")  # 057: the base's own tests pass
     passed = by["G1_bundle_applies"] == "pass" and signal and by.get("G8_earlier_slices_kept", "pass") == "pass"
     failure = "EARLIER_SLICE_BROKEN_ON_BASE" if by.get("G8_earlier_slices_kept") == "fail" else None
     report = {"version": 1, "run_id": meta["run_id"], "task": meta["task"], "attempt": int(meta["attempt"]),

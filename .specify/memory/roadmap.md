@@ -1,7 +1,7 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.58.0 → 2.0.0 (this revision)
+Version change: 1.58.1 → 2.0.0 (this revision)
 Bump rationale: MAJOR — C-12 is redefined: the merge of a planning change to the default branch
   is an item's release, and a scheduled loop may pick up released, ready items without a
   per-item human release (owner decision 2026-12-20). A new planned spec, 058.
@@ -24,7 +24,12 @@ Open questions added/resolved: 058 open questions 3-12 added; 13 (priority again
   open for the owner to state. Whether 009 must land before the loop runs more than one item
   stays open (owner: "we can determine").
 
-Prior: Version change: 1.57.0 → 1.58.0 (this revision)
+Prior: Version change: 1.58.0 → 1.58.1
+Bump rationale: PATCH — status transition: 057 planned → specced (specs/057-auto-reference).
+Specs affected: 057
+Open questions added/resolved: none
+
+Prior: Version change: 1.57.0 → 1.58.0
 Bump rationale: MINOR — a new planned spec, 057 (automatic reference change), owner decision.
 Changes this revision (owner decision 2026-12-17):
   - 057 added [planned; owner first put it on hold until 055 reports, then lifted the hold the same
@@ -4273,7 +4278,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   falls back to CI".
 
 
-### 057 — Automatic reference change: forge writes the reference when an item needs one  [status: planned]
+### 057 — Automatic reference change: forge writes the reference when an item needs one  [status: specced]
 
 - **Description:** 041 proves hidden tests against a reference change (a correct implementation of
   the item or slice), but the reference is written by the planner, a human or taken from a branch.
@@ -4301,6 +4306,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   it); retrying the reference Job automatically more than once; using a worker attempt as the
   reference after the fact (it is graded by the hidden tests: circular); references for items
   without hidden tests.
+- **Spec dir:** specs/057-auto-reference
 - **Depends on:** 041, 052
 - **Governed by:** C-12, C-14, C-16
 - **Notes:** **Not on hold (owner decision 2026-12-17):** first held until 055 reports, then the

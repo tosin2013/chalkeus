@@ -51,7 +51,8 @@ and the pilot only uses them after a human reviews and merges your pull request
      implementation (it doesn't compile or load, or it asserts what the spec doesn't ask for);
      `DRAFT_PASSES_ON_BASE`: the named file passes today; `DRAFT_FLAKY`: make it deterministic.
      `REFERENCE_BROKEN` and `REFERENCE_DOESNT_APPLY` are the owner's to fix: tell the human.
-     You never see the reference itself.
+     You never see the reference itself. When the item has none, the owner may have forge build
+     one (`author reference`, 057, in their own terminal, never yours); it never sees your tests.
 6. Run `./chalkeus forge author submit --target <name> --item <NNN>` and give the human the pull
    request link. **The human reviews and merges it.** You don't.
 

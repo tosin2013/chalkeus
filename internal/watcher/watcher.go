@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"testing"
 )
 
 // PidFile is the run's watcher pidfile.
@@ -91,6 +92,11 @@ func Command(exe, root, runID string, log *os.File, devnull *os.File) *exec.Cmd 
 func Ensure(root, runDir, runID string, spawn Spawner) (int, bool, error) {
 	if st := Status(runDir, runID); st.Running {
 		return st.Pid, false, nil
+	}
+	if spawn == nil && testing.Testing() {
+		// Under `go test` the executable is the test binary: started as a watcher it would run
+		// every test again, and each would start another (a process storm, 2026-12-17).
+		return 0, false, errors.New("no detached watcher from a test binary")
 	}
 	exe, err := os.Executable()
 	if err != nil {

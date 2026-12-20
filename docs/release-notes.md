@@ -1,5 +1,19 @@
 # Release notes
 
+## Forge builds the reference change (057)
+
+- **`./chalkeus forge author reference --target <t> --item NNN [--slice USn]`** builds an item's
+  reference change in a build worker's sandbox, with a model other than the workers' first, and
+  opens it on the companion as a pull request for you to review and merge. Then `author prove`
+  proves the hidden tests against it, as before ([targets](targets.md#letting-forge-build-the-reference)).
+- **The reference never sees the hidden tests and isn't graded by them**: G5 is skipped as "not
+  used", and two new isolation checks, R01 and R02, keep companion paths away from the worker and
+  hidden tests away from the grader.
+- **`FORGE_REFERENCE_AUTO=on`** lets `author watch` build one per pass for items with at least
+  `FORGE_REFERENCE_MIN_TASKS` tasks (default 5), once per spec version. Off by default.
+- **A failed build is a warning about the spec**: `REFERENCE_NOT_BUILT` with the failed checks,
+  before any run spends on it.
+
 ## OpenCode 2.5.1, and a watch on new releases
 
 - **The worker image runs OpenCode 2.5.1** (was 2.3.2), the same as the host after
