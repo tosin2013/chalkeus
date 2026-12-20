@@ -33,9 +33,19 @@ with Calico (025), a fixture target, `fakegh` and the fixture worker (no model s
    lowercase `issue #N`, one with a back-pointer) → `UNLINKED_ISSUES_OVER_THRESHOLD` naming all
    three; one planning PR links two with `Issue #N` and records one under Scope (out) → count 0,
    the loop resumes. An unreadable or truncated list → `ISSUE_LIST_UNAVAILABLE`.
-9. **High risk:** an item with `- **Risk:** high` released beside a low-risk one → a comment asks
-   for `/approve mode`; the low-risk item starts; the high-risk one starts after an approver's
-   `/approve mode`, with `--mode-comment` in its evidence.
+9. **Per-run and high risk:** an item with `Risk: high` and no `Approval:` line released beside an
+   `Approval: release` one → a comment asks for `/approve mode`; the release item starts; the
+   high-risk one starts after an approver's `/approve mode`, with `--mode-comment` in its evidence.
+9a. **High risk by release, with review:** mark the high-risk item `Approval: release`, with
+   `FORGE_REVIEWERS=bot:<fake>` → it starts without a question; its draft PR gets the review request
+   and trigger comment; it waits `REVIEW_PENDING`; a `CHANGES_REQUESTED` review →
+   `REVIEW_CHANGES_REQUESTED`; an approving review on the graded head → it joins the status batch.
+   With no `FORGE_REVIEWERS` → refused at release with `REVIEW_NOT_CONFIGURED`.
+9b. **Recommendation:** an entry recommending `per-run` with `Approval: release` merged → the run's
+   `release` block records `matched: false`; nothing else changes.
+9c. **Switching:** turn the loop off with one run going and one at `awaiting-status-batch` → the
+   first finishes, the second opens its own status PR; turn it on again → the first pass lists the
+   released, unstarted items and starts nothing.
 10. **Restart (j):** kill `step` between items and start it again → no second run, no second PR.
 11. **Pause and adopt:** `step pause` → nothing new starts, logged with who; `step resume` → the
     next item starts. Items prepared before the loop was switched on show `NOT_RELEASED` until

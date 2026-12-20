@@ -56,10 +56,18 @@ label and no mode approval, and its evidence records the merge commit and who me
    reason.
 4. **Given** the loop is off for the target, **When** a planning change merges, **Then** nothing
    starts: an item starts only after its per-item release, exactly as today.
-5. **Given** a planning merge releases a high-risk item H and an independent low-risk item L,
-   **When** the loop polls, **Then** it posts H's mode question at once, starts L, and records
-   `AWAITING_MODE_APPROVAL` for H; after a listed approver answers `/approve mode` for H, H starts
-   at the next opportunity inside the window.
+5. **Given** a planning merge releases a `per-run` item H (for example high-risk) and an
+   independent `release` item L, **When** the loop polls, **Then** it posts H's mode question at
+   once, starts L, and records `AWAITING_MODE_APPROVAL` for H; after a listed approver answers
+   `/approve mode` for H, H starts at the next opportunity inside the window.
+6. **Given** the owner, about to walk away, marks high-risk item H `Approval: release` in a planning
+   change, **When** that change merges, **Then** H starts without a mode question; when its draft
+   pull request opens, the publisher requests a review from the target's reviewer, and H is not
+   proposed in a status change until that review completes without requested changes
+   (`REVIEW_PENDING` until then).
+7. **Given** planning recommended `per-run` for an item and the owner merged `release`, **When** the
+   item runs, **Then** it starts by release and its evidence records that the merged line differed
+   from the recommendation.
 
 ---
 
@@ -210,8 +218,10 @@ release record is removed.
 **Release**
 
 - **FR-001**: The loop MUST be off by default for every target and switched on per target by the
-  owner. While it is off, every behaviour stays as today, including the per-item
-  `chalkeus:proposed` release, the mode question and the per-item status change.
+  owner, once. While it is off, every behaviour stays as today, including the per-item
+  `chalkeus:proposed` release, the mode question and the per-item status change. Day-to-day
+  switching between per-run and release approval happens per item in planning (FR-006), and the
+  whole loop is paused and resumed with a command or comment (FR-017), not by editing settings.
 - **FR-002**: With the loop on, an item MUST count as released only when a merge to the default
   branch, made by a listed approver and not by the publisher identity, leaves it on the default
   branch, prepared (spec and task list present, no open question) and in a status that allows
@@ -226,18 +236,38 @@ release record is removed.
 
 - **FR-005**: The loop MUST start one item at a time: the first released, ready item in roadmap
   order whose dependencies are `verified`. Items with unverified dependencies wait.
-- **FR-006**: For a low-risk item, the loop MUST start the run under the target's standing mode
-  approval (021) or bounds the owner set for the loop (attempts, retries, spend cap, deadline), with
-  no per-item mode question. Medium-risk items are treated as low-risk. A high-risk item MUST
-  still need one `/approve mode` from a listed approver before its run starts (owner, 2026-12-20).
+- **FR-006**: Each released item MUST carry an approval choice in its roadmap entry: a
+  `- **Approval:** release` or `- **Approval:** per-run` line (owner, 2026-12-20). An item marked
+  `release` MUST start under the run mode the owner set once for the target (spend cap, deadline,
+  retry limit), with no per-item mode question; the release merge is its approval
+  (constitution 2.0.0, V). An item marked `per-run`, or with no approval line, MUST need one
+  `/approve mode` from a listed approver before its run starts. Switching an item between the two
+  is an edit to that line in a planning change; no environment variable or profile edit is needed.
 - **FR-006a**: An item's risk MUST be declared in planning, in its roadmap entry (a `Risk: high`
-  line); an item with no risk line is not high-risk. Forge MUST NOT rate risk itself.
-- **FR-006b**: When a planning merge releases a high-risk item, the loop MUST post its mode
+  line); an item with no risk line is not high-risk; medium is treated as low. Forge MUST NOT rate
+  risk itself. A high-risk item is `per-run` unless a human marked that specific item `release`.
+- **FR-006b**: When a planning merge releases a `per-run` item, the loop MUST post its mode
   question at once (on GitHub and in the terminal, as step mode does), so the owner can answer
   before the loop reaches it. While it waits, the loop MUST go on with other ready, independent
-  items; only the high-risk item and its dependents wait, and the loop records
-  `AWAITING_MODE_APPROVAL` for them. One approval covers that item's run within its bounds;
-  retries still need their own approval (FR-007).
+  items; only that item and its dependents wait, and the loop records `AWAITING_MODE_APPROVAL` for
+  them. One approval covers that item's run within its bounds; retries still need their own
+  approval (FR-007).
+- **FR-006c**: Planning (`/speckit-plan` or `/speckit-tasks`) MAY write a recommendation for the
+  approval line with its reasons, drawn from checkable facts: readiness, hidden tests proven, the
+  declared risk, the size of the task list, open dependencies. The recommendation MUST be marked as
+  a recommendation in the entry and MUST NOT count as approval: only the line the human merges
+  decides. Forge MUST record whether the merged line matched the recommendation.
+- **FR-006d**: An item MAY carry `- **Review:** required`; a high-risk item marked `release` MUST be
+  treated as `Review: required` whatever its line says. For such an item, when the draft pull
+  request opens, the publisher MUST request a review from the reviewer the target names (a GitHub
+  user or team, or a review bot triggered by a comment), and the item MUST NOT be proposed in a
+  status change until a review from that reviewer on the graded head completes without requested
+  changes. Until then the item waits with `REVIEW_PENDING`; requested changes give
+  `REVIEW_CHANGES_REQUESTED` and the owner decides (a rework under 045, a new run, or closing it).
+  Independent items go on. A target that requires reviews but names no reviewer, or a host whose
+  review requests forge can't make, MUST refuse to release such items (`REVIEW_NOT_CONFIGURED`,
+  `REVIEW_HOST_UNSUPPORTED`). The reviewer sees only the public draft pull request, never hidden
+  tests or the reference.
 - **FR-007**: Each run MUST end as today: a draft pull request that a human merges (C-04). Retries
   still need a human's approval; the loop does not answer the retry question.
 - **FR-008**: Stopping and restarting the loop process MUST NOT start a second run of an item or
@@ -306,6 +336,12 @@ release record is removed.
 - **FR-019**: The audit MUST fail a loop-started run that lacks a recorded release merge by a listed
   approver. Loop-started runs keep every existing isolation and audit check; no worker or publisher
   gains a credential.
+- **FR-021**: Switching MUST be safe for work in progress. Pausing the loop or turning it off lets
+  a run already started finish under the approval it recorded, and starts nothing new by release.
+  Finished runs waiting for a batched status change fall back to their own status pull request when
+  the loop is off. Items released but not started wait for the per-run route. When the loop is
+  turned on again, earlier release records stay valid, and the loop lists them before it starts
+  anything, so nothing runs that the owner has forgotten about.
 - **FR-020**: The docs (`docs/github-loop.md`, `docs/operator-guide.md`, and the README's "What
   stays yours" list) MUST describe the loop, its settings, its reason codes and what still needs a
   human.
@@ -316,8 +352,12 @@ release record is removed.
   merger, the time, and the items it released.
 - **Loop state (per target)**: on or off, running or paused (with who and when), the last default
   branch commit seen, the items released and waiting, and the item running.
-- **Risk**: an item's declared risk from its roadmap entry (`Risk: high`, or none), and for a
-  high-risk item its mode approval: who approved and when.
+- **Risk**: an item's declared risk from its roadmap entry (`Risk: high`, or none).
+- **Approval choice**: an item's `Approval: release | per-run` line as merged, the planning
+  recommendation and its reasons, whether they matched, and for a `per-run` item its mode
+  approval: who approved and when.
+- **Code review**: for an item that requires one, the reviewer requested, the request time, and
+  the completed review (reviewer, head commit, outcome).
 - **Run window**: the days and hours in a named time zone, or always on, during which the loop may
   start items; plus the maximum items started per window until 009.
 - **Blocker**: a reason the loop paused (loop-wide) or skipped an item (item-level), with its code
@@ -330,8 +370,9 @@ release record is removed.
 ### Measurable Outcomes
 
 - **SC-001**: After merging one planning change that prepares N ready, independent items of which
-  H are high-risk, the owner's interactions until their draft pull requests exist are H (one mode
-  answer per high-risk item, no labels), against 2N today (a label and a mode answer per item).
+  P are marked `per-run`, the owner's interactions until their draft pull requests exist are P (one
+  mode answer per `per-run` item, no labels), against 2N today (a label and a mode answer per
+  item). With every item marked `release`, it is zero.
 - **SC-002**: For those N items, status changes take one approval instead of N.
 - **SC-003**: In every acceptance case where a blocker stands, the loop starts no item; each stop
   is recorded with its reason code (100% of cases (a)–(l) in the roadmap's acceptance list).

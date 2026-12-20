@@ -4,7 +4,7 @@ All decisions below come from reading today's code (step mode 021, the GitHub lo
 pipeline's mode and status-change steps, the audit) against the spec. Nothing is left as NEEDS
 CLARIFICATION; one item needs an owner decision before implementation (R0).
 
-## R0 — Constitution principle V (owner decision needed before implementation)
+## R0 — Constitution principle V (amendment proposed in PR #339: per item, recommendation, review)
 
 - **Finding:** constitution 1.1.0, principle V: "A human approves the roadmap, confirms the
   risk/mode suggestion before any loop is staged, and merges every PR. The system … MUST NOT
@@ -57,7 +57,7 @@ CLARIFICATION; one item needs an owner decision before implementation (R0).
   `forge run --target t --item NNN --release <merge commit>`. `run` verifies the release itself,
   never trusting the caller: the target has the loop on; the commit is on the default branch and an
   ancestor of the run's base; its pull request was merged by a listed approver, not the publisher;
-  the item is not high-risk (R6). Then `confirmMode` records the mode as approved on a new channel,
+  the item's merged roadmap entry says `Approval: release` (R6, R12). Then `confirmMode` records the mode as approved on a new channel,
   `release`, with the merge commit, pull request number and merger (an `approval_channel` event and
   a `release` block in run.json). Any check failing refuses the run before staging anything, with
   `RELEASE_NOT_BY_APPROVER`, `RELEASE_NOT_ON_DEFAULT` or `RELEASE_LOOP_OFF`.
@@ -107,23 +107,25 @@ CLARIFICATION; one item needs an owner decision before implementation (R0).
 - **Alternatives:** call the skill (rejected: it needs an agent session); count closed issues
   (rejected: the rule is about open work).
 
-## R6 — Risk and the high-risk approval
+## R6 — Risk and per-run items
 
 - **Decision:** an item is high-risk when its roadmap entry has a `- **Risk:** high` field (read
-  from the entry's `source` lines, as readiness reads the entry). For a newly released high-risk
-  item the loop posts once on the item's mirror issue: "This item is high-risk. Reply
-  `/approve mode` to let the loop run it within these bounds: …". A comment from a listed approver
-  (the existing `ghloop` approval rules: author, permission, edited-after check) is recorded in the
-  loop state as that item's mode approval for that release. When the item's turn comes, the loop
-  starts `run --release <commit> --mode-comment <id>`; `run` re-reads the comment and verifies it
-  before recording the `release` channel with `risk: high` and the comment. Until approved, the
-  item and its dependents are skipped with `AWAITING_MODE_APPROVAL`; independent items go on.
+  from the entry's `source` lines, as readiness reads the entry). Its approval comes from its
+  `Approval:` line (R12); a high-risk item without `Approval: release` is per-run. For a newly
+  released per-run item the loop posts once on the item's mirror issue: "This item is approved per
+  run. Reply `/approve mode` to let the loop run it within these bounds: …". A comment from a
+  listed approver (the existing `ghloop` approval rules: author, permission, edited-after check) is
+  recorded in the loop state as that item's mode approval for that release. When the item's turn
+  comes, the loop starts `run --release <commit> --mode-comment <id>`; `run` re-reads the comment
+  and verifies it before recording the `release` channel with `approval: per-run` and the comment.
+  Until approved, the item and its dependents are skipped with `AWAITING_MODE_APPROVAL`;
+  independent items go on.
 - **Rationale:** asking at release lets the owner answer early (spec FR-006b) without starting a
   run that would hold the target's one slot while waiting; the run still checks the approval
   itself.
 - **Alternatives:** start the run and let it pause at `awaiting-mode` (rejected: a paused run is
-  "in flight" in `step.Plan` and blocks independent items, and its watcher would resume it while
-  another item runs); a risk command (rejected: risk is declared in planning, FR-006a).
+  "in flight" in `step.Plan` and blocks independent items); a risk command (rejected: risk is
+  declared in planning, FR-006a).
 
 ## R7 — Run windows and the interim budget
 
@@ -176,7 +178,8 @@ CLARIFICATION; one item needs an owner decision before implementation (R0).
   gains entries with reason codes. Each loop-started run's run.json gets
   `release: {commit, pr, merged_by, merged_at, adopted_by?, window, budget, unlinked_issues, risk,
   mode_comment?}`. A new audit check, **AU16**, fails a run whose mode was approved on the
-  `release` channel without a `release` block, or whose `merged_by`/`adopted_by` isn't in the
+  `release` channel without a `release` block, whose merged approval line wasn't `release` and has
+  no verified mode comment, whose item required a review that isn't recorded before its status PR, or whose `merged_by`/`adopted_by` isn't in the
   run's recorded approvers, or that is high-risk without a verified mode comment. Existing checks
   (P01–P11r, AU01–AU15) are unchanged.
 
@@ -187,3 +190,54 @@ CLARIFICATION; one item needs an owner decision before implementation (R0).
   existing fakes (`Source` is already replaceable) and `internal/fakegh`. The roadmap's acceptance
   (a)–(l) runs as an integration test on kind with Calico (025) against `fakegh`, a fixture target
   and the fixture worker, so no model spend.
+
+## R12 — The approval line and the planning recommendation (owner, 2026-12-20)
+
+- **Decision:** two roadmap entry fields, read at the release commit like `Risk:`:
+  `- **Approval:** release | per-run` (missing means per-run) and an optional
+  `- **Approval recommended:** release | per-run — <reasons>`. The plan and tasks skills (a
+  small addition to the `/speckit-plan` and `/speckit-tasks` project skills' completion step, not
+  forge) write the recommendation from checkable facts: `spec status` readiness, whether the item's
+  hidden tests are merged and proven, `Risk:`, the task count, and open dependencies. Default
+  rule: recommend `release` when ready, tests proven, not high-risk and at most 15 tasks; otherwise
+  `per-run`, naming the reason. Forge never writes either line; it only reads them and records in
+  the run's `release` block `approval`, `recommended` and `matched`.
+- **Rationale:** the human switches per item in the planning PR they already merge, with no
+  setting to edit (owner's requirement); the recommendation helps without ever approving.
+  Constitution II keeps gates in deterministic tools, so the recommendation is advice only.
+- **Alternatives:** an env var or profile switch (rejected by the owner: too awkward); forge
+  computing the approval itself (rejected: an agent's judgement would become the gate).
+
+## R13 — Code review for high-risk items released without a per-run answer
+
+- **Decision:** target settings `FORGE_REVIEWERS` (comma-separated `user:<login>`,
+  `team:<org/slug>` or `bot:<login>`) and `FORGE_REVIEW_TRIGGER` (an optional comment body, such as
+  a review bot's trigger, posted on the draft PR). An item needs a review when its entry says
+  `- **Review:** required`, or when it is high-risk and marked `Approval: release` (forced). When
+  such an item's draft PR opens, the publisher (the only SCM writer) requests reviews from the
+  `user:`/`team:` entries and posts the trigger comment if set. The run waits at a new state,
+  `paused(awaiting-review)`, before it joins a status batch. Each loop pass reads the PR's reviews:
+  the latest review from a listed reviewer **on the graded head commit** decides — `APPROVED`, or
+  `COMMENTED` from a `bot:` reviewer whose review carries no requested changes, completes it;
+  `CHANGES_REQUESTED` records `REVIEW_CHANGES_REQUESTED` and posts on the item's issue; the owner
+  then chooses (045 rework, a new run, or closing). A head that moved fails closed as today
+  (`TREE_MISMATCH` at reconcile). Codes: `REVIEW_PENDING`, `REVIEW_CHANGES_REQUESTED`,
+  `REVIEW_NOT_CONFIGURED` (a required review and no `FORGE_REVIEWERS`: the item is refused at
+  release, never started), `REVIEW_HOST_UNSUPPORTED` (a non-GitHub host, until 037's adapters
+  can request reviews).
+- **Rationale:** the owner asked for "a code review linked to whatever reviewer system is
+  required": a list of reviewers and an optional trigger covers human reviewers, teams and review
+  bots without forge knowing any one vendor. The review sees only the public draft PR (the build's
+  change), so hidden tests and the reference stay out of reach (C-14).
+- **Alternatives:** wiring one review bot in (rejected: vendor lock-in); GitHub branch protection's
+  required reviews (rejected: it gates merging, which a human does anyway, not the status change).
+
+## R14 — Switching safely
+
+- **Decision:** `FORGE_LOOP=on` is set once per target; day-to-day switching is per item (R12) and
+  pause/resume (R8). Turning the loop off or pausing: a started run finishes under its recorded
+  approval; nothing new starts by release; runs at `awaiting-status-batch` fall back to the per-run
+  status PR (the watcher opens it as today when it sees the loop off); released, unstarted items
+  wait for the label and `/approve mode`. Turning it on again: release records in `loop.json`
+  stay valid; the first pass prints and posts the list of released, unstarted items, and starts
+  nothing in that pass, so the owner can pause first if any is stale.

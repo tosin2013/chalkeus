@@ -11,15 +11,21 @@ Files only; no database. Paths are under the active evidence root.
 | `FORGE_LOOP_TZ` | IANA zone name | none | required unless the window is `always` |
 | `FORGE_LOOP_MAX_ITEMS` | integer ≥ 1 | 1 | items started per window occurrence, until 009 (FR-014) |
 | `FORGE_LOOP_ISSUE_THRESHOLD` | integer ≥ 0 | 0 | open issues outside the roadmap allowed (FR-012) |
+| `FORGE_REVIEWERS` | comma-separated `user:<login>`, `team:<org/slug>`, `bot:<login>` | none | required for items that need a review (FR-006d); else `REVIEW_NOT_CONFIGURED` |
+| `FORGE_REVIEW_TRIGGER` | a comment body (≤ 200 characters) | none | posted on the draft PR to start a review bot |
 
 Existing settings still apply: `FORGE_STEP_INTERVAL_S` (poll), the approvers list, the run mode's
 caps (`FORGE_SPEND_CAP_USD`, `FORGE_TOKEN_CAP`, retry limit, deadline), which are the bounds a
 loop-started run is approved under.
 
-## Roadmap entry field
+## Roadmap entry fields (read at the release commit; forge never writes them)
 
-- `- **Risk:** high` in an item's entry marks it high-risk (FR-006a). Any other value, or none, is
-  not high-risk. Read from the entry's text at the release commit.
+- `- **Risk:** high` marks the item high-risk (FR-006a). Any other value, or none, is not.
+- `- **Approval:** release | per-run`: the human's choice (FR-006). Missing means `per-run`.
+- `- **Approval recommended:** release | per-run — <reasons>`: written by planning (FR-006c);
+  advice only.
+- `- **Review:** required`: the item needs a code review before its status change (FR-006d).
+  Forced for `Risk: high` + `Approval: release`.
 
 ## Loop state — `step/<target>/loop.json`
 
@@ -41,7 +47,7 @@ loop-started run is approved under.
 }
 ```
 
-- `paused` is null when running. `releases` keeps one record per item: the latest release merge
+- `mode_approvals` holds `per-run` items' approvals. `paused` is null when running. `releases` keeps one record per item: the latest release merge
   (FR-016's adoption sets `adopted_by` and uses the commit current at adoption).
 - A release record is valid only while the item is prepared at the default branch head; an item
   removed by a later merge drops out of the candidates (spec edge case "reverted").
@@ -64,7 +70,11 @@ Loop-wide entries use `item: ""`. Reason codes:
 | `UNLINKED_ISSUES_OVER_THRESHOLD` | pause | names the issues counted |
 | `PERIOD_BUDGET_EXHAUSTED` | pause | 009's check (once built) said no or couldn't evaluate |
 | `NOT_RELEASED` | skip | prepared, but no release record (switched on before; needs adopt or a merge) |
-| `AWAITING_MODE_APPROVAL` | skip | high-risk item without its `/approve mode` |
+| `AWAITING_MODE_APPROVAL` | skip | `per-run` item without its `/approve mode` |
+| `REVIEW_PENDING` | wait | review requested, not completed on the graded head |
+| `REVIEW_CHANGES_REQUESTED` | wait | the reviewer asked for changes; the owner decides |
+| `REVIEW_NOT_CONFIGURED` | refuse | an item needs a review and the target names no reviewer |
+| `REVIEW_HOST_UNSUPPORTED` | refuse | the host can't take review requests yet |
 | `WAITING_ON_DEPENDENCY` | skip | a dependency isn't `verified` |
 | `HIDDEN_TESTS_UNVERIFIED`, readiness codes | skip | from readiness, unchanged |
 | `SENT_TO_PLANNING`, `RUN_FAILED`, `AWAITING_RETRY` | skip | 033, retries used up, 042 crash |
@@ -73,7 +83,10 @@ Loop-wide entries use `item: ""`. Reason codes:
 
 ```json
 "release": {"commit": "<sha>", "pr": 412, "merged_by": "tosin2013", "merged_at": "…",
-            "adopted_by": null, "risk": "low|high", "mode_comment": null,
+            "adopted_by": null, "risk": "low|high", "approval": "release|per-run",
+            "recommended": "release|per-run|null", "matched": true, "mode_comment": null,
+            "review": {"required": true, "reviewers": ["bot:<login>"], "requested_at": "…",
+                       "by": "<login>", "head": "<sha>", "outcome": "approved"},
             "window": "mon-fri 22:00-06:00 America/New_York", "window_started": 1,
             "budget": "not_built|ok", "unlinked_issues": 0, "threshold": 0}
 ```
@@ -88,8 +101,12 @@ or adopted_by> release=<sha> pr=<n>` (plus `comment=<id>` for high-risk items).
   batch pull request is open; then as today (merged by an approver → verified; refused → today's
   codes).
 
+- New: `paused(awaiting-review)`: the draft PR is open and a required review hasn't completed on
+  the graded head. Leaves to `awaiting-merge` (and then the status batch) once it completes.
+
 ## Audit — AU16
 
 For each run whose mode approval channel is `release`: a `release` block exists; `merged_by` (or
 `adopted_by`) is among the run's recorded approvers and is not the publisher; for `risk: high`, a
-`mode_comment` whose approver is listed. Otherwise fail.
+`mode_comment` whose approver is listed, unless `approval` is `release`; and when `review.required`,
+a completed review on the graded head recorded before the item's status PR. Otherwise fail.

@@ -18,7 +18,8 @@ release: #412 merged by tosin2013 released 007, 008
 release: #413 merged by someone-else released nothing (RELEASE_NOT_BY_APPROVER)
 loop: paused (OUTSIDE_RUN_WINDOW): opens Mon 22:00 America/New_York
 loop: paused (UNLINKED_ISSUES_OVER_THRESHOLD): 3 open issues outside the roadmap (#31, #40, #52); threshold 0
-009: skip (AWAITING_MODE_APPROVAL): high-risk; reply /approve mode on #77
+009: skip (AWAITING_MODE_APPROVAL): approval per-run; reply /approve mode on #77
+011: high-risk, released by #412 (Approval: release; recommended per-run): review required from bot:<login>
 007: doctor --baseline, then the run (released by #412)
 status: one status-change PR for 007, 008: https://github.com/…/pull/418
 ```
@@ -46,7 +47,7 @@ Used by the loop; a human may type it too. Before staging anything, `run` verifi
 | the target has `FORGE_LOOP=on` | `RELEASE_LOOP_OFF` |
 | `<sha>` is on the default branch and an ancestor of the run's base | `RELEASE_NOT_ON_DEFAULT` |
 | its pull request changed the roadmap or `specs/` and was merged by a listed approver, not the publisher (or the release is an `adopt` record by an approver) | `RELEASE_NOT_BY_APPROVER` |
-| the item is high-risk → `--mode-comment` names an `/approve mode` comment by a listed approver on the item's issue, after the release | `RELEASE_MODE_APPROVAL_MISSING` |
+| the merged entry says `Approval: release`, or `--mode-comment` names an `/approve mode` comment by a listed approver on the item's issue, after the release | `RELEASE_MODE_APPROVAL_MISSING` |
 
 On success the mode is recorded as approved on the `release` channel and the run continues as
 today with no mode question. Without `--release`, `run` behaves exactly as today.
@@ -56,9 +57,16 @@ today with no mode question. Without `--release`, `run` behaves exactly as today
 - **Control issue** per target, title `Chalkeus loop: <target>`, body marker `<!-- chalkeus:loop -->`,
   opened by the publisher on first use. Listed approvers comment `/loop pause` or `/loop resume`;
   others are ignored and logged. The loop posts pauses there (once per distinct reason and facts).
-- **High-risk items:** on release, one comment on the item's mirror issue asking for
+- **Per-run items:** on release, one comment on the item's mirror issue asking for
   `/approve mode` with the bounds; the first `/approve mode` from a listed approver after the
   release is the item's approval.
+- **Code review:** for an item that needs one, when its draft PR opens the publisher requests
+  reviews from `FORGE_REVIEWERS`' users and teams and posts `FORGE_REVIEW_TRIGGER` if set. The step
+  log shows `007: waiting for review (REVIEW_PENDING) from bot:<login>` until a listed reviewer's
+  review on the graded head completes without requested changes.
+- **Switching:** change an item's `Approval:` line in a planning PR. Pause the whole loop with
+  `forge step pause` or `/loop pause`. After the loop is turned back on, the first pass lists the
+  released, unstarted items and starts nothing.
 - **Batched status PR:** opened by the publisher, title `Status: verify 007, 008`, changing only
   `.specify/memory/roadmap.md` with exactly those items' status edits. Merged by a listed approver
   → every item in it becomes `verified`; merged by the publisher or a non-approver → refused as

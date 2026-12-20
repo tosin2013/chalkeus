@@ -10,8 +10,10 @@ as proposed when a **release merge** released it: a pull request changing the ro
 merged to the default branch by a listed approver (not the publisher), after which the item is
 prepared. The loop keeps step mode's one-item-at-a-time plan and adds gates before each start
 (owner pause, run window, per-window item cap, unlinked-issue threshold, budget), a `release`
-approval channel that `forge run` verifies itself, one `/approve mode` per high-risk item asked at
-release, and one batched status-change pull request opened by the publisher. With the loop off,
+approval channel that `forge run` verifies itself, a per-item `Approval: release | per-run` line
+the human sets in planning (with planning's recommendation as advice), one `/approve mode` per
+`per-run` item asked at release, a code review from the target's reviewer for high-risk items
+released without one, and one batched status-change pull request opened by the publisher. With the loop off,
 nothing changes. Implementation waits for 055 (option C) and for the constitution V amendment (R0).
 
 ## Technical Context
@@ -36,7 +38,7 @@ nothing changes. Implementation waits for 055 (option C) and for the constitutio
 | II. Gates fail closed | Every loop-wide gate pauses on doubt: no window, incomplete issue list, unreadable budget, unverifiable release (R3, R5, R7) | pass |
 | III. Evidence defines done | Runs keep the full ladder; `verified` only through the approved batched status change; AU16 audits the release (R10) | pass |
 | IV. Least privilege | The loop reads with the operator's token as step mode does today; only the publisher pushes the batched status commit and posts on the control issue (R4, R8) | pass |
-| V. Humans approve, humans merge | Humans merge every pull request and approve status changes and high-risk runs; **low-risk runs start without a per-run mode confirmation, which principle V 1.1.0 forbids as written** | **passes once constitution 2.0.0 (PR #339, R0) is merged; until then, owner decision pending** |
+| V. Humans approve, humans merge | Humans merge every pull request, approve status changes and choose each item's approval line; agents only recommend; high-risk items released without a per-run answer need a code review (R12, R13). **Release-approved runs start without a per-run mode confirmation, which principle V 1.1.0 forbids as written** | **passes once constitution 2.0.0 (PR #339, R0) is merged; until then, owner decision pending** |
 | VI. Build on | Extends step mode, the watcher, reconcile and the approval reader; no new service | pass |
 | VII. Repeatable and portable | Laptop first (kind); cluster mode is 011's; settings are per-target profile values; zones by IANA name | pass |
 
@@ -62,8 +64,11 @@ specs/058-roadmap-release-loop/
 ### Source Code (repository root)
 
 ```text
-internal/config/targets.go         # FORGE_LOOP, _WINDOW, _TZ, _MAX_ITEMS, _ISSUE_THRESHOLD
+internal/config/targets.go         # FORGE_LOOP, _WINDOW, _TZ, _MAX_ITEMS, _ISSUE_THRESHOLD, FORGE_REVIEWERS, _REVIEW_TRIGGER
+internal/readiness/                # read Risk, Approval, Approval recommended, Review entry fields
+.claude/skills/speckit-plan, speckit-tasks  # write the Approval recommended line (R12)
 internal/step/
+├── review.go                      # new: review requests and the review gate (R13)
 ├── loop.go                        # new: loop.json, release detection, gates, adopt, pause/resume
 ├── window.go                      # new: run-window parsing and next-opening maths
 ├── issues.go                      # new: the issues skill's link rule and the unlinked count
@@ -87,5 +92,5 @@ docs/github-loop.md, docs/operator-guide.md, docs/targets.md, README.md, docs/re
 
 | Violation | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| Principle V as written (1.1.0): low-risk runs start without a per-run mode confirmation | The owner's C-12 amendment (roadmap 2.0.0): the planning merge is the release; per-item confirmation was the bottleneck | Keeping a per-run `/approve mode` removes the feature's purpose; resolved by amending V (R0), not by a standing exception |
+| Principle V as written (1.1.0): release-approved runs start without a per-run mode confirmation | The owner's C-12 amendment (roadmap 2.0.0): the planning merge is the release; per-item confirmation was the bottleneck | Keeping a per-run `/approve mode` removes the feature's purpose; resolved by amending V (R0), not by a standing exception |
 | A new run state, `paused(awaiting-status-batch)` | One status pull request for several runs (SC-002) | Per-run status PRs merged together still cost N approvals |
