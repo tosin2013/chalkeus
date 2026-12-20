@@ -1,7 +1,16 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 2.1.2 → 2.1.3 (this revision)
+Version change: 2.1.3 → 2.2.0 (this revision)
+Bump rationale: MINOR — material scope additions to 041 and 058 (owner, 2026-12-20): the run's
+  `events.jsonl` becomes the shared, safe interface between tools: a versioned event schema, a
+  test that only allowed detail shapes are written (never test or reference content), and readers
+  built on it (058's release loop first, then 046, the GitHub watcher, the test-author session).
+  All saved runs checked that day: details are codes, hashes, links, counts or mode settings.
+Specs affected: 041, 058
+Open questions added/resolved: none
+
+Prior: Version change: 2.1.2 → 2.1.3
 Bump rationale: PATCH — status transition: 059 specced → in-progress. Part 1 (per-item model
   choice) is merged (#344): the Notes lines `Model:`, `Risk: high` and `Model recommended:`, the
   gate's model line, `forge models --recommend`, and AU15's two new checks. Still open: part 1's
@@ -3316,6 +3325,18 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   test or reference content), so commands can also append each one to a local JSONL log outside
   the repository (laptop mode). The aim is to stop the owner relaying results between the run
   session and the test-author session; 011, 007 and 040 reuse the same events.
+  **The run's event log as the shared interface (owner, 2026-12-20):** the owner wants the run's
+  `events.jsonl` used more, so the tools work together without the owner relaying, while never
+  exposing the hidden tests or the reference. A check of every saved run that day found it already
+  safe: each detail is a code (`G5_hidden_tests`, `ITEM_NO_HIDDEN_TESTS`), a commit hash, a link, a
+  count or the run's mode settings, never a test name or test output (the known leak is
+  `prefetch.json`'s log tail, 035, not this file). What 041 adds so other tools can rely on it:
+  (1) a documented, versioned event schema (event names and the allowed shape of each detail);
+  (2) safety by test, not by habit: a test that fails when any event writes a detail outside the
+  allowed shapes, so test content can never start flowing into the log; (3) readers built on it
+  instead of on `run.json`: 058's release loop, 046's outcome report, the GitHub watcher, and the
+  test-author session, each reading only the events its role may see (the author never sees
+  reference events).
 
 ### 042 — Crash recovery: no duplicate PRs after a retry, resume a crashed run  [status: planned]
 
@@ -4619,6 +4640,10 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
       target. Run choices (`Approval`, `Review`, `On findings`, and 059's `Model`, `Risk`) are
       therefore written as an indented list under the entry's Notes (`  - Approval: release`);
       forge reads them from the raw entry text. 058's plan follows this when it is built.
+    - **Reads the event log (owner, 2026-12-20):** the release loop reads each run's
+      `events.jsonl` (041's schema) to know where an item stands (paused, approved, PR open,
+      reconciled, verified) and why it stopped (codes only), rather than parsing `run.json`. It is
+      the first new reader of that schema; it never needs hidden-test or reference content.
 
 ### 059 — Per-item run choices: targets set limits, items choose within them in planning  [status: in-progress]
 
@@ -4857,4 +4882,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.1.3 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.2.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
