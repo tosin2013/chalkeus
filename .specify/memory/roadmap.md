@@ -1,7 +1,14 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 2.1.3 → 2.2.0 (this revision)
+Version change: 2.2.0 → 2.3.0 (this revision)
+Bump rationale: MINOR — a new planned spec (060): forge's approved status change also bumps the
+  target roadmap's PATCH version, Last Amended date and Sync Impact Report (Issue #306). Added by
+  the owner (2026-12-20) during the spec-status issues reconciliation; no other changes.
+Specs affected: 060
+Open questions added/resolved: none
+
+Prior: Version change: 2.1.3 → 2.2.0
 Bump rationale: MINOR — material scope additions to 041 and 058 (owner, 2026-12-20): the run's
   `events.jsonl` becomes the shared, safe interface between tools: a versioned event schema, a
   test that only allowed detail shapes are written (never test or reference content), and readers
@@ -4677,6 +4684,24 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   sizing; (3) whether a per-item model choice also covers the reference build (057) and the
   Chalkeus reviewer (044, 058), which must use a model other than the build's.
 
+### 060 — Status change bumps the target roadmap's version and Sync Impact Report  [status: planned]
+
+- **Description:** When forge applies an approved status change to a target's roadmap, it also
+  records the change the way the roadmap extension does, so the roadmap's version keeps
+  describing its content.
+- **Outcome:** After an approved reconcile, the target roadmap's footer has its PATCH version
+  bumped and **Last Amended** set to the date, and its Sync Impact Report has an entry for the
+  change (earlier entries kept as "Prior:"). A roadmap with no parseable footer or Sync Impact
+  Report gets the status change alone, as today, and the reconcile output says so.
+- **Scope (in):** the status edit forge applies at reconcile (`internal/reconcile/reconcile.go`,
+  `StatusEdit`); the version, date and Sync Impact Report update; the fallback and its message;
+  tests.
+- **Scope (out):** other roadmap edits; repairing roadmaps already left unbumped.
+- **Depends on:** none
+- **Notes:** Issue #306. Found 2026-12-07: run 20261207T160913Z's reconcile on documcp
+  (`004: specced → verified`, commit f9e348b) changed only the heading, and documcp #243 had to
+  repair the version. Added 2026-12-20 from the spec-status issues reconciliation.
+
 ## Open Questions
 
 - Q1 — Final project name and repo location (new repo vs. inside the spec-status
@@ -4882,4 +4907,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.2.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.3.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
