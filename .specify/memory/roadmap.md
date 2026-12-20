@@ -1,7 +1,13 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 2.1.0 → 2.1.1 (this revision)
+Version change: 2.1.1 → 2.1.2 (this revision)
+Bump rationale: PATCH — clarification: run-choice lines (058, 059) are written under an entry's
+  Notes, because a new field line makes `spec status` fatal (owner decision 2026-12-20, 059 plan).
+Specs affected: 058, 059
+Open questions added/resolved: none
+
+Prior: Version change: 2.1.0 → 2.1.1
 Bump rationale: PATCH — status transition: 059 planned → specced (specs/059-per-item-model, part 1:
   per-item model choice, `Risk: high` keeps items off free models unless the item names one, and an
   advisory `Model recommended:` line from planning).
@@ -4599,6 +4605,11 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
       before); the owner merged as is and tracks it separately. So Copilot fits `no-open-findings`,
       starts only on "ready for review", and runs on the human's plan; 058's research R13a records
       options A (ruleset), B (request as the operator, opt-in) and C (never alone for high risk).
+    - **Line format (owner, 2026-12-20, with 059's plan):** a new `- **Approval:**` field line would
+      make `spec status` fatal (`SS_ITEM_MALFORMED`) and stop readiness for every item of the
+      target. Run choices (`Approval`, `Review`, `On findings`, and 059's `Model`, `Risk`) are
+      therefore written as an indented list under the entry's Notes (`  - Approval: release`);
+      forge reads them from the raw entry text. 058's plan follows this when it is built.
 
 ### 059 — Per-item run choices: targets set limits, items choose within them in planning  [status: specced]
 
@@ -4837,4 +4848,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.1.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.1.2 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
