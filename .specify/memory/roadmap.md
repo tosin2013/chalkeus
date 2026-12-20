@@ -1,7 +1,15 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 2.0.1 → 2.1.0 (this revision)
+Version change: 2.1.0 → 2.1.1 (this revision)
+Bump rationale: PATCH — status transition: 059 planned → specced (specs/059-per-item-model, part 1:
+  per-item model choice, `Risk: high` keeps items off free models unless the item names one, and an
+  advisory `Model recommended:` line from planning).
+Specs affected: 059
+Open questions added/resolved: 059 question 3 answered for part 1 (the item's model line covers
+  build attempts only; the reference build, test author and reviewer keep their own models).
+
+Prior: Version change: 2.0.1 → 2.1.0
 Bump rationale: MINOR — a new planned spec (059) and material scope changes to 058, 045 and 044
   (owner decisions 2026-12-20, after the 058 plan and the documcp 007 US3 run).
 Changes this revision (owner, 2026-12-20, Tosin Akinosho):
@@ -4592,7 +4600,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
       starts only on "ready for review", and runs on the human's plan; 058's research R13a records
       options A (ruleset), B (request as the operator, opt-in) and C (never alone for high risk).
 
-### 059 — Per-item run choices: targets set limits, items choose within them in planning  [status: planned]
+### 059 — Per-item run choices: targets set limits, items choose within them in planning  [status: specced]
 
 - **Description:** Most per-target settings fix choices that should differ from item to item: the
   model (and whether a free model may see the code), the budget, slicing, whether forge builds the
@@ -4617,7 +4625,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   target); lowering a security level below the target's; free models on a private target (always
   refused, unchanged); agents writing the lines themselves (they only recommend).
 - **Depends on:** none
-- **Notes:** Added 2026-12-20 (owner). 058 reads these lines once it is built; 030 budgets stay the default. Open questions: (1) do limits live in the target profile
+- **Spec dir:** specs/059-per-item-model
+- **Notes:** Added 2026-12-20 (owner). specs/059-per-item-model is part 1 (model choice); later parts get their own specs. 058 reads these lines once it is built; 030 budgets stay the default. Open questions: (1) do limits live in the target profile
   only, or may the roadmap's constitution section set project-wide limits too? (2) the exact budget
   fields (spend, tokens, deadline, retries, worker size) and how they combine with 030's catalog
   sizing; (3) whether a per-item model choice also covers the reference build (057) and the
@@ -4828,4 +4837,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.1.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.1.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
