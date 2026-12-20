@@ -36,13 +36,18 @@ released. The mode of every loop is confirmed by a human before it is staged, in
 ways:
 - **Per run:** the human confirms the proposed mode for that run (the default).
 - **By release:** only for a target whose owner switched the roadmap-release loop on (C-12).
-  A listed approver's merge of a planning change confirms, for each low- or medium-risk item it
-  releases, the run mode the owner set once for that target. That mode MUST have a spend cap, a
-  deadline and a retry limit, and the loop MUST stay inside a run window the owner set. An item
-  declared high-risk in planning still needs its own per-run confirmation. Every run started by
-  release records the merge (commit, PR, merger) as its approval and is auditable as such.
+  A listed approver's merge of a planning change confirms the run mode the owner set once for
+  that target, for each item the merged roadmap marks for release approval. That mode MUST have
+  a spend cap, a deadline and a retry limit, and the loop MUST stay inside a run window the
+  owner set. An agent MAY recommend per run or by release for an item, with its reasons; the
+  recommendation is advice and never counts as approval. An item declared high-risk is per run
+  unless a human marked that specific item for release approval; such an item MUST then have a
+  code review, requested from the reviewer the target requires, completed without requested
+  changes before its status change is proposed. Every run started by release records the merge
+  (commit, PR, merger) as its approval and is auditable as such.
 Rationale: autonomy is granted per decision, not assumed. The release merge is that decision,
-made on the spec itself, with the bounds visible before the merge.
+made on the spec itself, with the bounds visible before the merge; a high-risk item released
+this way gets a second pair of eyes on the code in place of the per-run confirmation.
 
 ### VI. Build On, Don't Rebuild
 Reuse spec-status, Spec Kit and existing skills rather than reimplementing them. Pod runners
