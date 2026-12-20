@@ -25,7 +25,7 @@ agent and decided by the human's merge, with the target setting only the limits.
 
 ### User Story 1 - An item names its model in planning (Priority: P1)
 
-The owner plans an item and writes `- **Model:** <provider>/<model>` in its roadmap entry. After the
+The owner plans an item and writes `- Model: <provider>/<model>` in its roadmap entry (an indented line under the entry's Notes, see FR-001). After the
 planning change is merged, every run of that item starts its first attempt on that model, as long as
 the target's list allows it.
 
@@ -56,7 +56,7 @@ without the line still starts on the first.
 
 ### User Story 2 - High-risk items stay off free models unless the human chose one (Priority: P1)
 
-An item marked `- **Risk:** high` in planning never runs on a free or contributor model unless its
+An item marked `Risk: high` in planning never runs on a free or contributor model unless its
 own `Model:` line names that model. Without such a line, forge skips free models when it picks the
 starting model and when it proposes or accepts retry models.
 
@@ -86,8 +86,8 @@ cannot pick the free one.
 
 ### User Story 3 - Planning recommends a model; the run records whether it was followed (Priority: P2)
 
-When the owner plans an item, the planning agent (the plan and tasks skills) writes
-`- **Model recommended:** <provider>/<model> — <reasons>` next to the item, from facts it can check:
+When the owner plans an item, the planning agent runs `forge models --recommend` and writes its
+`- Model recommended: <provider>/<model> — <reasons>` line under the item's Notes, from facts it can check:
 the item's risk, whether each listed model is free, the size of the item (its task count), and the
 target's model results record (052 `forge models`: earlier attempts and first-attempt passes per
 model). The recommendation is advice only. The run reads only `Model:` and records whether it
@@ -101,9 +101,9 @@ evidence show both and `matched: false`.
 
 **Acceptance Scenarios**:
 
-1. **Given** a planned item, **When** the plan or tasks skill runs, **Then** the entry gets one
-   `Model recommended:` line naming a model from the target's list with at least one stated reason,
-   and the skill never writes or changes the `Model:` line.
+1. **Given** a planned item, **When** the planning agent runs `forge models --recommend`, **Then**
+   it gets one `Model recommended:` line naming a model from the target's list with at least one
+   stated reason, writes it under the item's Notes, and never writes or changes the `Model:` line.
 2. **Given** a `Model recommended:` line and no `Model:` line, **When** the item runs, **Then** the
    recommendation is **not** used; the target default applies (subject to User Story 2), and the mode
    says no model was chosen in planning.
@@ -136,8 +136,10 @@ evidence show both and `matched: false`.
 
 ### Functional Requirements
 
-- **FR-001**: An item's roadmap entry on the target MAY carry `- **Model:** <provider>/<model>`. Forge
-  MUST read it from the default branch when a run starts and record it in the run's evidence.
+- **FR-001**: An item's roadmap entry on the target MAY carry run-choice lines as an indented list
+  under its `Notes` field (`  - Model: <provider>/<model>`, `  - Risk: high`,
+  `  - Model recommended: …`), so the roadmap stays valid for `spec status` (research R1). Forge
+  MUST read them from the default branch when a run starts and record them in the run's evidence.
 - **FR-002**: When the line is present and valid, attempt 1 MUST use that model; retry proposals MUST
   follow the target's list order after it (wrapping to the start, skipping models User Story 2
   excludes). When absent, today's behaviour applies (the target's first listed model), subject to
@@ -146,7 +148,7 @@ evidence show both and `matched: false`.
   (`ITEM_MODEL_NOT_LISTED`); a free or contributor model on a target that doesn't allow them
   (`ITEM_MODEL_FREE_NOT_ALLOWED`); a malformed or duplicated line (`ITEM_MODEL_INVALID`). A private
   target MUST refuse any free model, whatever the item says.
-- **FR-004**: An item MAY carry `- **Risk:** high`. Forge MUST read it from the same entry. (058 reads
+- **FR-004**: An item MAY carry `Risk: high` (FR-001 format). Forge MUST read it from the same entry. (058 reads
   the same line for its own rules; this item introduces it.)
 - **FR-005**: For a `Risk: high` item without a `Model:` line, forge MUST skip free and contributor
   models when choosing attempt 1's model and when proposing a retry model, and MUST refuse a human's
@@ -158,10 +160,12 @@ evidence show both and `matched: false`.
 - **FR-007**: The mode MUST show attempt 1's model and its source (`item`, `target default`, or
   `target default, free models skipped (Risk: high)`), the recommended model if any, and whether it
   matches.
-- **FR-008**: The planning skills (plan, tasks) MUST write or update one
-  `- **Model recommended:** <provider>/<model> — <reasons>` line per item they plan, naming only a
-  model in the target's list, with reasons drawn from checkable facts (risk, free or paid, task
-  count, the target's model results record). They MUST NOT write or change `Model:` or `Risk:`.
+- **FR-008**: A read-only command (`forge models --recommend --target <t> --item <NNN>`) MUST print
+  one `Model recommended: <provider>/<model> — <reasons>` line, naming only an eligible model in
+  the target's list, with reasons drawn from checkable facts (risk, free or paid, task count, the
+  target's model results record). The forge skill and docs MUST tell the planning agent to run it
+  and write the line under the item's Notes; the agent MUST NOT write or change `Model:` or
+  `Risk:` (research R3).
 - **FR-009**: Forge MUST NOT use `Model recommended:` to choose a model. It MUST record the
   recommendation and `matched: true|false|none` in the evidence, and note a recommendation that names
   an unlisted model without refusing.
@@ -170,7 +174,7 @@ evidence show both and `matched: false`.
   free or contributor model.
 - **FR-011**: `forge gate --target <t> --item <NNN>` MUST report the item's model choice, its source
   and any refusal code, without a cluster.
-- **FR-012**: Docs MUST describe the `Model:`, `Model recommended:` and `Risk:` lines, the refusal
+- **FR-012**: Docs MUST describe the `Model:`, `Model recommended:` and `Risk:` lines and where they go, the refusal
   codes with troubleshooting entries, and how they relate to `FORGE_MODELS` and
   `FORGE_ALLOW_FREE_MODELS` (target limits) — no new target setting is added.
 
