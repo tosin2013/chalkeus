@@ -42,8 +42,9 @@ ways:
   owner set. An agent MAY recommend per run or by release for an item, with its reasons; the
   recommendation is advice and never counts as approval. An item declared high-risk is per run
   unless a human marked that specific item for release approval; such an item MUST then have a
-  code review, requested from the reviewer the target requires, completed without requested
-  changes before its status change is proposed. Every run started by release records the merge
+  code review on the graded change before its status change is proposed, from a reviewer the
+  target requires that either approves explicitly or is Chalkeus's own isolated reviewer; a
+  comment-only review is not enough for it. Every run started by release records the merge
   (commit, PR, merger) as its approval and is auditable as such.
 Rationale: autonomy is granted per decision, not assumed. The release merge is that decision,
 made on the spec itself, with the bounds visible before the merge; a high-risk item released
