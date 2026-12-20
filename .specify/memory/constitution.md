@@ -30,10 +30,19 @@ material is never mounted into the worker.
 Rationale: an agent cannot leak or misuse a credential it was never given.
 
 ### V. Humans Approve, Humans Merge
-A human approves the roadmap, confirms the risk/mode suggestion before any loop is staged, and
-merges every PR. The system opens draft PRs only and MUST NOT auto-merge or start a loop on
-its own.
-Rationale: autonomy is granted per decision, not assumed.
+A human approves the roadmap, merges every PR and approves every status change. The system
+opens draft PRs only and MUST NOT auto-merge, and MUST NOT start a loop on an item no human
+released. The mode of every loop is confirmed by a human before it is staged, in one of two
+ways:
+- **Per run:** the human confirms the proposed mode for that run (the default).
+- **By release:** only for a target whose owner switched the roadmap-release loop on (C-12).
+  A listed approver's merge of a planning change confirms, for each low- or medium-risk item it
+  releases, the run mode the owner set once for that target. That mode MUST have a spend cap, a
+  deadline and a retry limit, and the loop MUST stay inside a run window the owner set. An item
+  declared high-risk in planning still needs its own per-run confirmation. Every run started by
+  release records the merge (commit, PR, merger) as its approval and is auditable as such.
+Rationale: autonomy is granted per decision, not assumed. The release merge is that decision,
+made on the spec itself, with the bounds visible before the merge.
 
 ### VI. Build On, Don't Rebuild
 Reuse spec-status, Spec Kit and existing skills rather than reimplementing them. Pod runners
@@ -77,7 +86,8 @@ will not run what it cannot audit.
 ## Delivery Workflow & Quality Gates
 
 Plan (constitution check → specify → clarify → plan → tasks) → issues → ready gate
-(`spec status`) → route (risk + mode, human confirms) → isolated build → independent verify
+(`spec status`) → route (risk + mode, human confirms per run or by release, Principle V)
+→ isolated build → independent verify
 → publisher opens one draft PR (`Closes #N`) with evidence → human merges → `reconcile`
 proposes `verified`, which unblocks dependents.
 
@@ -95,4 +105,4 @@ I–VII; any deviation needs a recorded justification in the plan's complexity t
 Security & Isolation Constraints are reviewed on every PR that touches worker, grader or
 publisher configuration.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-11-13
+**Version**: 2.0.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
