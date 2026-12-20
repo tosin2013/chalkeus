@@ -92,9 +92,8 @@ docs/…, .claude/skills/forge/SKILL.md
 
 - 2026-12-20: an item may raise its budget up to new optional target maximums; without them,
   lower only (spec).
-- Plan questions left open by the owner, decided by default as proposed in the reviewed draft:
-  a separate `forge budget --recommend` (not a flag on `forge models`), and maximums in the target
-  profile only (no operator-wide forge.env ceiling). Either can be changed before tasks.
+- 2026-12-20, plan review: a separate read-only `forge budget --recommend` (not a flag on
+  `forge models`), and maximums in the target profile only (no operator-wide forge.env ceiling).
 
 ## Complexity Tracking
 

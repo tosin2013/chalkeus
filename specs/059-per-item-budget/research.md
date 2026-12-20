@@ -13,7 +13,8 @@
   is refused by the profile check (`CheckTarget`), so a run never starts with an impossible limit.
 - **Rationale**: the owner's decision names target limits; targets already hold the deadline
   override. Operator-wide ceilings were not asked for.
-- **Alternatives**: forge.env ceiling too (deferred; the owner can ask for it); no maximum (owner
+- **Owner decision** (2026-12-20, plan review): target profile only.
+- **Alternatives**: forge.env ceiling too (declined by the owner); no maximum (owner
   rejected: an item could raise freely).
 
 ## R3. Fixing the spend cap per run
@@ -37,7 +38,7 @@
   highest spend and the longest minutes, adds 25%, rounds up to $0.25 and a whole minute, and caps
   at the maximums; otherwise the defaults with "too little history on this target". Reasons cite
   the counts and the highest values; `Risk: high` is noted, not used.
-- **Rationale**: the owner leaned to separate commands per choice in part 1's pattern; keeping
+- **Rationale**: owner decision (2026-12-20, plan review): a separate command; keeping
   `forge models` about models keeps each answer short.
 - **Alternatives**: `forge models --recommend --budget` (one command, mixed answers).
 - **Classification**: `budget` is ClassFree in `command_audit.go` (reads only), with the test that
