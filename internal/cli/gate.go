@@ -132,6 +132,16 @@ func runItemReadiness(cmd *cobra.Command, l paths.Layout, item string) error {
 	if err != nil {
 		return Exit(ExitError, "%v", err)
 	}
+	if res.Decision == "allow" { // 059: the model this item's run would use
+		line, code, why := gateModelLine(cfg.Models(t), res.RunChoices, isFreeFunc(cmd.Context(), cfg), t)
+		if code != "" {
+			res.Decision = "refuse"
+			res.Reasons = append([]string{code}, res.Reasons...)
+			res.Rules = append(res.Rules, readiness.Rule{ID: code, Result: "fail", Detail: why})
+		} else if line != "" {
+			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), line)
+		}
+	}
 	raw, _ := json.Marshal(res)
 	var out bytes.Buffer
 	_ = json.Indent(&out, raw, "", "  ")

@@ -16,6 +16,8 @@ import (
 
 	"github.com/tosin2013/chalkeus/internal/catalog"
 	"github.com/tosin2013/chalkeus/internal/config"
+	"github.com/tosin2013/chalkeus/internal/paths"
+	"github.com/tosin2013/chalkeus/internal/readiness"
 )
 
 // `./chalkeus forge models` (052): --available lists the configured providers' models from
@@ -30,6 +32,8 @@ func modelsCmd() *cobra.Command {
 	c.Flags().String("target", "", "results for this target only (a private target appears only when named)")
 	c.Flags().String("since", "", "results from runs started on or after this date (YYYY-MM-DD)")
 	c.Flags().StringSlice("from", nil, "more run folders to read (default: the current evidence folder)")
+	c.Flags().Bool("recommend", false, "with --target and --item: recommend a model for the item, as a line to paste under its Notes (059)")
+	c.Flags().String("item", "", "with --recommend: the item")
 	c.Flags().Bool("json", false, "print JSON")
 	return c
 }
@@ -48,6 +52,9 @@ func runModels(cmd *cobra.Command, _ []string) error {
 		prov, _ := cmd.Flags().GetString("provider")
 		onlyNew, _ := cmd.Flags().GetBool("new")
 		return availableModels(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), cfg, prov, onlyNew, asJSON)
+	}
+	if rec, _ := cmd.Flags().GetBool("recommend"); rec {
+		return runRecommend(cmd, l, cfg, asJSON)
 	}
 	target, _ := cmd.Flags().GetString("target")
 	since, _ := cmd.Flags().GetString("since")
@@ -374,5 +381,42 @@ func printResults(out io.Writer, rows []ModelRow, read, skipped int, asJSON bool
 			r.Model, r.Target, r.Attempts, r.Items, r.ItemsPassed, r.FirstAttemptPasses, orDash(strings.Join(fc, " ")), r.Minutes, r.Tokens, cost)
 	}
 	fmt.Fprintln(out, "facts only: no ranking; compare like with like (the same target and kind of item)")
+	return nil
+}
+
+// runRecommend is `forge models --recommend --target <t> --item <NNN>` (059): read-only; it
+// never writes the line, the human pastes it in planning.
+func runRecommend(cmd *cobra.Command, l paths.Layout, cfg *config.Config, asJSON bool) error {
+	item, _ := cmd.Flags().GetString("item")
+	name, _ := cmd.Flags().GetString("target")
+	if item == "" || name == "" {
+		return Exit(ExitError, "--recommend needs --target <name> and --item NNN")
+	}
+	t, err := cfg.LoadTarget(name, "")
+	if err != nil {
+		return Exit(ExitError, "%v", err)
+	}
+	rm, err := targetRoadmap(t)
+	if err != nil {
+		return Exit(ExitError, "reading %s's roadmap: %v", name, err)
+	}
+	rc := readiness.ParseRunChoices(rm, item)
+	from, _ := cmd.Flags().GetStringSlice("from")
+	private := map[string]bool{}
+	if t.Private == "on" {
+		private[name] = true
+	}
+	rows, _, _ := modelResults(append([]string{l.EvidenceRoot()}, from...), name, "", private)
+	r, code, why := recommend(cfg.Models(t), rc, isFreeFunc(cmd.Context(), cfg), t, rows)
+	if code != "" {
+		return Exit(ExitGateRefusal, "%s: %s", code, why)
+	}
+	out := cmd.OutOrStdout()
+	if asJSON {
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		return enc.Encode(r)
+	}
+	fmt.Fprintln(out, recommendLine(r))
 	return nil
 }

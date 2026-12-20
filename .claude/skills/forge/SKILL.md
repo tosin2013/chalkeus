@@ -58,6 +58,7 @@ matching troubleshooting entry before suggesting any fix.
 | `./chalkeus forge run` | start a run: gate checks, mode, task A attempts, publish A |
 | `./chalkeus forge targets` | list the human's configured target repositories (no secrets) |
 | `./chalkeus forge gate --target <name> --item NNN` | check an item of a target is prepared (no cluster); exit 10 = refused, with a code |
+| `./chalkeus forge models --recommend --target <name> --item NNN` | recommend a model for the item (059, read-only): a `Model recommended:` line the human may paste under the item's Notes. Never write an item's `Model:` or `Risk:` line yourself: those are the human's choices in planning |
 | `./chalkeus forge run --target <name> --item NNN` | an item run of the human's own repository: readiness, mode, baseline, attempts, draft PR on the target |
 | `./chalkeus forge slices --target <name> --item NNN` | list an item's slices (026), their state and the current one (read-only) |
 | `./chalkeus forge debt --target <name> [--json]` | triage report of the target's open Dependabot PRs and baseline problems (029, read-only; it never acts on PRs) |

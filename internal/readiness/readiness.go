@@ -79,6 +79,8 @@ type Result struct {
 	// 029: the approved manifest change of a dependency item (the spec's `## Manifest change`),
 	// checked against the base; nil for an ordinary item.
 	ManifestChange *ManifestChange `json:"manifest_change,omitempty"`
+	// 059: the item's run choices (Model, Risk, Model recommended) from its roadmap entry's Notes.
+	RunChoices RunChoices `json:"run_choices"`
 }
 
 var (
@@ -313,6 +315,17 @@ func Check(d Deps, t config.Target, item string, seq int, outDir string) (Result
 	}
 	if questionsOK {
 		rule("open_questions", true, "none")
+	}
+	// 059: run choices under the entry's Notes; a malformed one refuses (research R1).
+	if raw, err := os.ReadFile(filepath.Join(dir, roadmap)); err == nil {
+		res.RunChoices = ParseRunChoices(string(raw), item)
+	}
+	if rc := res.RunChoices; rc.Problem != "" {
+		if fail(rc.Problem, rc.Detail) {
+			return finish()
+		}
+	} else {
+		rule("run_choices", true, runChoicesSummary(res.RunChoices))
 	}
 	if specOK {
 		res.Acceptance = Acceptance(string(spec))

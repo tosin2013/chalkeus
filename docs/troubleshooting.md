@@ -44,6 +44,7 @@ instead.
 | The run fails with `STATUS_PR_EDITED`, `STATUS_PR_NOT_APPROVER` or `STATUS_PR_MERGED_BY_PUBLISHER` | [Status-change PR refused](#status-pr-refused) |
 | `GitHub App: NOT OK`, or `GitHub App token: …` | [GitHub App problems](#github-app) |
 | An item run refuses with `ITEM_…`, `INPUT_TOO_LARGE`, `OPEN_ITEM_PR` or `TOOLCHAIN_UNAVAILABLE` | [Item not prepared](#item-not-ready) |
+| An item run, gate or retry refuses with `ITEM_MODEL_…`, `ITEM_NO_ALLOWED_MODEL` or `ITEM_MODEL_FREE_HIGH_RISK` | [Item model refused](#item-model-refused) |
 | A slice run refuses with `SLICE_…` or `ITEM_PARTLY_SLICED` | [Slice refused](#slice-refused) |
 | A slice baseline fails with `EARLIER_SLICE_BROKEN_ON_BASE` | [Slice baseline](#slice-earlier-broken) |
 | An item run fails with `BASELINE_SUITE_FAILS` or `BASELINE_HIDDEN_PASSES` | [Baseline fails](#item-baseline) |
@@ -612,6 +613,28 @@ These entries apply only with `FORGE_GITHUB_ISSUES=on` or `FORGE_GITHUB_APPROVAL
   one ([targets](targets.md#your-own-toolchain-image)).
 - **Confirm:** `./chalkeus forge gate --target <name> --item NNN` prints `"decision": "allow"`.
 - **Source:** `internal/readiness/readiness.go`.
+
+<a id="item-model-refused"></a>
+### Item model refused: `ITEM_MODEL_…` or `ITEM_NO_ALLOWED_MODEL`
+
+- **Symptom:** `./chalkeus forge gate` or `run --target <name> --item NNN` exits 10 with one of
+  these codes before any worker starts, or `approve … retry --model <m>` answers `not recorded:
+  ITEM_MODEL_FREE_HIGH_RISK` and the pause stays.
+- **Cause and fix, by code** (the lines are under the item's **Notes**, [targets: an item's own
+  model](targets.md#2-configure-the-target)):
+  - `ITEM_MODEL_INVALID`: a `Model:` line isn't `<provider>/<model>`, or there are two. Fix it.
+  - `ITEM_MODEL_NOT_LISTED`: the item's model isn't one of the target's `FORGE_MODELS`. Add it
+    to the list, or choose a listed one.
+  - `ITEM_MODEL_FREE_NOT_ALLOWED`: the item names a free or contributor model and the target
+    doesn't allow them (`FORGE_ALLOW_FREE_MODELS`). A private target refuses it with
+    `MODEL_FREE_PRIVATE`, always.
+  - `ITEM_NO_ALLOWED_MODEL`: the item is `Risk: high` and every listed model is free. Add a paid
+    model to `FORGE_MODELS`, or name the model in the item's `Model:` line.
+  - `ITEM_MODEL_FREE_HIGH_RISK`: a retry chose a free model the high-risk run skipped. Choose one
+    of the listed models the retry question shows.
+- **Confirm:** `./chalkeus forge gate --target <name> --item NNN` prints `"decision": "allow"`
+  and the `model: …` line you expect.
+- **Source:** `internal/readiness/runchoices.go`, `internal/pipeline/models.go`.
 
 <a id="slice-refused"></a>
 ### Slice refused: `SLICE_…` or `ITEM_PARTLY_SLICED`

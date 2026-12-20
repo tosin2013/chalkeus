@@ -12,6 +12,7 @@ import (
 	"github.com/tosin2013/chalkeus/internal/catalog"
 	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/evidence"
+	"github.com/tosin2013/chalkeus/internal/readiness"
 )
 
 // 052 model profiles: an item run keeps its target's model list (run.json state.models), checks
@@ -45,6 +46,13 @@ func runModels(run *evidence.Run) []string {
 // checkModels stores the target's model list in the run, saves the catalogue entries it uses,
 // and says why the run must be refused ("" when it may go on). Called before the mode (FR-006).
 func (p *P) checkModels(run *evidence.Run) (code, why string) {
+	return p.checkModelsFor(run, readiness.RunChoices{})
+}
+
+// checkModelsFor is checkModels with the item's run choices (059): it validates them against the
+// target's limits and stores the effective order in state.models (the target's own list stays in
+// state.target_models), so attempts, retries, the retry check and AU15 all follow it.
+func (p *P) checkModelsFor(run *evidence.Run, rc readiness.RunChoices) (code, why string) {
 	models := p.Cfg.Models(p.Target)
 	if len(models) == 0 {
 		return "MODEL_NONE", "no model: set FORGE_MODEL in forge.env or FORGE_MODELS in the target profile"
@@ -77,7 +85,19 @@ func (p *P) checkModels(run *evidence.Run) (code, why string) {
 			return "MODEL_NO_TOOLS", fmt.Sprintf("%s can't call tools (OpenCode's catalogue); a worker needs tool calls", m)
 		}
 	}
-	run.State["models"] = toAnyList(models)
+	isFree := func(m string) bool {
+		e, ok := cat.Lookup(m)
+		return config.IsFreeName(m) || (ok && e.Free())
+	}
+	effective, choices, code, why := ApplyRunChoices(models, rc, isFree, free, p.Target.Private == "on", p.Target.Name)
+	if code != "" {
+		return code, why
+	}
+	run.State["models"] = toAnyList(effective)
+	if choices != nil {
+		run.State["target_models"] = toAnyList(models)
+		run.State["run_choices"] = choices
+	}
 	if cat != nil {
 		_ = evidence.WriteJSON(filepath.Join(run.Dir, CatalogFile), cat.SnapshotOf(models))
 	}
@@ -176,7 +196,11 @@ func attemptModel(run *evidence.Run, task string, n int) string {
 	}
 	m := nextModel(run, task, n)
 	if m != "" {
-		setAttemptModel(run, task, n, m, "default", "")
+		by := "default"
+		if c := runChoices(run); n <= 1 && c != nil && c["model_source"] == "item" && c["model"] == m {
+			by = "item" // 059: the item's entry chose attempt 1's model
+		}
+		setAttemptModel(run, task, n, m, by, "")
 	}
 	return m
 }
@@ -188,6 +212,27 @@ func modelLine(run *evidence.Run) string {
 		return ""
 	}
 	s := "model: " + ms[0]
+	if c := runChoices(run); c != nil {
+		switch c["model_source"] {
+		case "item":
+			s += ", from the item's entry"
+		case "target-default-free-skipped":
+			s += ", target default; free models skipped (Risk: high)"
+		}
+		if b, _ := c["free_chosen_high_risk"].(bool); b {
+			s += " — chosen in planning for a high-risk item; a free model may train on requests"
+		}
+		if r, _ := c["recommended"].(string); r != "" {
+			switch {
+			case c["recommended_listed"] == false:
+				s += "; recommended: " + r + " (not one of the target's models; ignored)"
+			case c["matched"] == "true":
+				s += "; recommended: same"
+			default:
+				s += "; recommended: " + r + " (differs)"
+			}
+		}
+	}
 	if len(ms) > 1 {
 		s += " (list: " + strings.Join(ms, ", ") + ")"
 	}
@@ -228,4 +273,78 @@ func retryModelLine(run *evidence.Run, task string, n int) string {
 		s += fmt.Sprintf(". Listed models: %s; pick another with `./chalkeus forge approve --run %s retry --model <model>` (on GitHub: `/approve retry model=<model>`)", strings.Join(ms, ", "), run.ID)
 	}
 	return s + "."
+}
+
+// ApplyRunChoices (059; also used by gate and `forge models --recommend`) turns the target's list and the item's run choices into the run's
+// effective model order and its run_choices record (nil when the item has no choices). It
+// refuses an unlisted or disallowed Model:, and a high-risk item with no allowed model.
+func ApplyRunChoices(target []string, rc readiness.RunChoices, isFree func(string) bool, freeAllowed, private bool, targetName string) ([]string, map[string]any, string, string) {
+	if rc.Model == "" && !rc.HighRisk() && rc.Recommended == "" {
+		return target, nil, "", ""
+	}
+	in := func(m string, xs []string) bool {
+		for _, x := range xs {
+			if x == m {
+				return true
+			}
+		}
+		return false
+	}
+	if m := rc.Model; m != "" {
+		switch {
+		case isFree(m) && private:
+			return nil, nil, "MODEL_FREE_PRIVATE", fmt.Sprintf("the item's Model: %s is a free or contributor model (it may train on requests); target %s is private and never uses one", m, targetName)
+		case isFree(m) && !freeAllowed:
+			return nil, nil, "ITEM_MODEL_FREE_NOT_ALLOWED", fmt.Sprintf("the item's Model: %s is a free or contributor model (it may train on requests); target %s doesn't allow free models (FORGE_ALLOW_FREE_MODELS)", m, targetName)
+		case !in(m, target):
+			return nil, nil, "ITEM_MODEL_NOT_LISTED", fmt.Sprintf("the item's Model: %s is not one of target %s's models (%s)", m, targetName, strings.Join(target, ", "))
+		}
+	}
+	order := target
+	source := "target-default"
+	if rc.Model != "" {
+		order = []string{rc.Model}
+		for _, m := range target {
+			if m != rc.Model {
+				order = append(order, m)
+			}
+		}
+		source = "item"
+	}
+	var excluded []string
+	if rc.HighRisk() && (rc.Model == "" || !isFree(rc.Model)) {
+		var kept []string
+		for _, m := range order {
+			if isFree(m) {
+				excluded = append(excluded, m)
+			} else {
+				kept = append(kept, m)
+			}
+		}
+		if len(kept) == 0 {
+			return nil, nil, "ITEM_NO_ALLOWED_MODEL", fmt.Sprintf("the item is Risk: high and every model of target %s is a free or contributor model (%s); add a paid model to FORGE_MODELS or name a model in the item's Notes", targetName, strings.Join(target, ", "))
+		}
+		if len(excluded) > 0 && source == "target-default" {
+			source = "target-default-free-skipped"
+		}
+		order = kept
+	}
+	matched := "none"
+	if rc.Recommended != "" {
+		matched = "false"
+		if rc.Recommended == order[0] {
+			matched = "true"
+		}
+	}
+	choices := map[string]any{"model": rc.Model, "model_source": source, "risk": rc.Risk,
+		"recommended": rc.Recommended, "recommended_reasons": rc.RecommendedReasons,
+		"recommended_listed": rc.Recommended != "" && in(rc.Recommended, target), "matched": matched,
+		"excluded_free": toAnyList(excluded), "free_chosen_high_risk": rc.HighRisk() && rc.Model != "" && isFree(rc.Model)}
+	return order, choices, "", ""
+}
+
+// runChoices is the run's 059 record (nil when the item had none).
+func runChoices(run *evidence.Run) map[string]any {
+	c, _ := run.State["run_choices"].(map[string]any)
+	return c
 }
