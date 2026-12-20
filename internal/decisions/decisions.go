@@ -217,6 +217,15 @@ func ModelProblem(run *evidence.Run, step, model string) string {
 	if len(ms) == 0 {
 		return "this run has no model list (it started before 052 or is a fixture run)"
 	}
+	if c, _ := run.State["run_choices"].(map[string]any); c != nil { // 059
+		if xs, _ := c["excluded_free"].([]any); len(xs) > 0 {
+			for _, x := range xs {
+				if x == model {
+					return fmt.Sprintf("ITEM_MODEL_FREE_HIGH_RISK: %s is a free or contributor model and the item is Risk: high; choose one of %s", model, strings.Join(ms, ", "))
+				}
+			}
+		}
+	}
 	for _, m := range ms {
 		if m == model {
 			return ""

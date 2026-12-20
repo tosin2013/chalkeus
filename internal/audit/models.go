@@ -38,6 +38,21 @@ func modelsAU15(d string) (evidence.CheckRow, bool) {
 		}
 	}
 	am, _ := state["attempt_models"].(map[string]any)
+	// 059: the item's choices. Attempt 1 uses the item's Model; a Risk: high item never ran an
+	// excluded free model.
+	rc, _ := state["run_choices"].(map[string]any)
+	itemModel, _ := rc["model"].(string)
+	if rc["model_source"] != "item" {
+		itemModel = ""
+	}
+	excluded := map[string]bool{}
+	if xs, _ := rc["excluded_free"].([]any); len(xs) > 0 {
+		for _, x := range xs {
+			if m, ok := x.(string); ok {
+				excluded[m] = true
+			}
+		}
+	}
 	dirs, _ := filepath.Glob(filepath.Join(d, "attempts", "*-*"))
 	sort.Strings(dirs)
 	var bad []string
@@ -64,6 +79,10 @@ func modelsAU15(d string) (evidence.CheckRow, bool) {
 		rec, _ := t[name[i+1:]].(map[string]any)
 		want, _ := rec["model"].(string)
 		switch {
+		case excluded[m[1]]:
+			bad = append(bad, fmt.Sprintf("%s: ran free model %s on a Risk: high item", name, m[1]))
+		case itemModel != "" && name[i+1:] == "1" && m[1] != itemModel:
+			bad = append(bad, fmt.Sprintf("%s: attempt 1 ran %s, the item chose %s", name, m[1], itemModel))
 		case !list[m[1]]:
 			bad = append(bad, fmt.Sprintf("%s: %s is not in the run's list", name, m[1]))
 		case want != m[1]:

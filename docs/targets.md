@@ -398,6 +398,26 @@ FORGE_GITHUB_ISSUES=off
   `FORGE_ALLOW_FREE_MODELS=on`, can't call tools, or isn't in OpenCode's catalogue for its
   provider. Each worker gets only its model's provider and key. The audit's AU15 row checks every
   attempt ran a listed model. `./chalkeus forge doctor --target <name>` checks each listed model.
+- **An item's own model** (059). The target's settings are the limits; an item chooses within
+  them in planning, as an indented list under its roadmap entry's **Notes** (a new `- **Field:**`
+  line would make `spec status` refuse the whole roadmap):
+
+  ```markdown
+  - **Notes:** …
+    - Model: deepseek/deepseek-v4-pro
+    - Risk: high
+    - Model recommended: deepseek/deepseek-v4-pro — 3 of 3 items passed on the first attempt
+  ```
+
+  `Model:` must be one of `FORGE_MODELS` (or forge.env's model): attempt 1 uses it, and retries
+  follow the rest of the list. `Risk: high` skips free and contributor models, unless `Model:`
+  names one (the mode then says it was chosen in planning and may train on requests); retries
+  can't choose a skipped model. `Model recommended:` is advice only: it never chooses, and the
+  mode and gate show whether it matched. `./chalkeus forge models --recommend --target <name>
+  --item NNN` prints that line from the target's past runs (the best first-attempt pass rate, at
+  least 2 items; list order breaks ties) for you to paste; it changes nothing.
+  `./chalkeus forge gate` prints the model the run would use. Refusals:
+  [troubleshooting: item model refused](troubleshooting.md#item-model-refused).
 - **A private target** (052): `FORGE_PRIVATE=on` means the target never uses a free or
   contributor model (they may train on requests), even with the opt-in, and its results appear in
   `./chalkeus forge models` only when you name it with `--target`.

@@ -38,3 +38,21 @@ func TestAU15(t *testing.T) {
 		t.Fatalf("unlisted: %+v", r)
 	}
 }
+
+func TestAU15RunChoices(t *testing.T) {
+	item := `{"models":["deepseek/deepseek-v4-pro","opencode-go/glm-5.4"],"run_choices":{"model":"deepseek/deepseek-v4-pro","model_source":"item"},"attempt_models":{"007":{"1":{"model":"opencode-go/glm-5.4","chosen_by":"default"}}}}`
+	r, _ := modelsAU15(au15Run(t, item, `- {name: PILOT_MODEL, value: "opencode-go/glm-5.4"}`))
+	if r.Result != "fail" || !strings.Contains(r.Detail, "the item chose") {
+		t.Fatalf("attempt 1 must use the item's model: %+v", r)
+	}
+	ok := strings.Replace(item, `"1":{"model":"opencode-go/glm-5.4","chosen_by":"default"}`, `"1":{"model":"deepseek/deepseek-v4-pro","chosen_by":"item"}`, 1)
+	if r, _ := modelsAU15(au15Run(t, ok, `- {name: PILOT_MODEL, value: "deepseek/deepseek-v4-pro"}`)); r.Result != "pass" {
+		t.Fatalf("item model used: %+v", r)
+	}
+	// Tamper: a free model added back to the list after a high-risk run skipped it.
+	risk := `{"models":["opencode-go/beam-free","opencode-go/glm-5.4"],"run_choices":{"risk":"high","model_source":"target-default-free-skipped","excluded_free":["opencode-go/beam-free"]},"attempt_models":{"007":{"1":{"model":"opencode-go/beam-free","chosen_by":"default"}}}}`
+	r, _ = modelsAU15(au15Run(t, risk, `- {name: PILOT_MODEL, value: "opencode-go/beam-free"}`))
+	if r.Result != "fail" || !strings.Contains(r.Detail, "Risk: high") {
+		t.Fatalf("free model on a high-risk item: %+v", r)
+	}
+}

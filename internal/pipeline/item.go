@@ -129,7 +129,7 @@ func (p *P) RunItem(item, sliceID string) int {
 	}
 	run.State["security_level"] = p.Target.SecurityLevel // roadmap C-14; reported, never a failure
 	_ = run.Save()
-	if code, why := p.checkModels(run); code != "" { // 052 FR-006: before the mode, before any worker
+	if code, why := p.checkModelsFor(run, res.RunChoices); code != "" { // 052 FR-006, 059: before the mode, before any worker
 		_ = run.SetRunState("failed", code)
 		_, _ = run.WriteSummary()
 		p.say("run %s refused (%s): %s", run.ID, code, why)
