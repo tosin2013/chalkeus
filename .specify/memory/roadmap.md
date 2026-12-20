@@ -1,7 +1,30 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.57.0 → 1.58.0 (this revision)
+Version change: 1.58.0 → 2.0.0 (this revision)
+Bump rationale: MAJOR — C-12 is redefined: the merge of a planning change to the default branch
+  is an item's release, and a scheduled loop may pick up released, ready items without a
+  per-item human release (owner decision 2026-12-20). A new planned spec, 058.
+Changes this revision (owner decision 2026-12-20, Tosin Akinosho):
+  - C-12 amended: the planning merge is the release. Humans and the controller still plan;
+    humans still merge every PR (C-04) and approve every status change, which may be batched.
+    The loop never writes specs, edits the roadmap, approves or merges.
+  - 058 added [planned; priority]: roadmap-release loop on the laptop (step mode, 021, and the
+    GitHub-loop watcher), with run windows, the period budget (009, phased), a pause when open
+    issues outside the roadmap pass a threshold, and batched status changes. Cluster mode (011)
+    runs the same loop later.
+  - 055: option C recorded (owner decision 2026-12-20): 055 runs now on today's step mode as the
+    baseline; 058 is specced while it runs and built when 055 reports, or sooner if the owner
+    lifts the wait; then 055's Chalkeus tasks are re-run with 058.
+  - C-04, C-11 and C-14 unchanged.
+Specs affected: C-12 (amended), 058 (new), 055 (note)
+Open questions added/resolved: 058 open questions 3-12 added; 13 (priority against 055) resolved
+  as option C. The threshold default and high-risk handling were recorded as accepted as drafted
+  (owner, 2026-12-20), but the draft states no default value and no high-risk rule, so both stay
+  open for the owner to state. Whether 009 must land before the loop runs more than one item
+  stays open (owner: "we can determine").
+
+Prior: Version change: 1.57.0 → 1.58.0 (this revision)
 Bump rationale: MINOR — a new planned spec, 057 (automatic reference change), owner decision.
 Changes this revision (owner decision 2026-12-17):
   - 057 added [planned; owner first put it on hold until 055 reports, then lifted the hold the same
@@ -1425,6 +1448,19 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   and merges it into the private companion repository. Build workers never write those tests
   and never see them. The test author does not implement roadmap items, and the pilot still
   never writes specs or picks up an item by itself.
+  **Amended 2026-12-20 (owner decision, Tosin Akinosho): the planning merge
+  is the release.** Humans and the controller still do all the planning: the roadmap item, its
+  spec, plan and tasks, and its hidden tests where they apply. When a human merges a planning
+  change to the default branch that leaves an item prepared (a spec and a task list exist, and
+  no open questions remain), that merge is the item's release. No separate per-item release
+  follows it. After that merge, a scheduled loop (058) may pick up released items that are
+  ready, in dependency order, inside the owner's run windows and budget, and starts no item
+  while a blocker stands, including more open issues outside the roadmap than the owner's
+  threshold. The loop never writes specs, never edits the roadmap, never approves and never
+  merges. Every item PR is still merged by a human (C-04), and every unblock still passes
+  through a human merge and a status change a human approves, which may cover several items in
+  one PR. Without the loop switched on, nothing starts by itself, and the per-item release
+  stays as it is today.
 - **C-13 — One implementation language, Go:** the CLI and the operator are written in Go, in
   one Go module in this repository (decided 2026-11-15). The Python pilot
   (`pilot/specfoundry_pilot/`) is the reference implementation until the Go CLI reaches
@@ -4188,7 +4224,11 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   with the harness, even with tests to prove, and OpenCode alone as the other arm. It withdrew its own "fast mode" proposal: hidden tests
   stay. The owner's own rule applies: agents must produce value; if engineering them costs more than
   they give back, they aren't useful. Hold on 053 and 054 until this reports; work already in
-  progress (041, 051, 052, 026) is finished only as far as the experiment needs.
+  progress (041, 051, 052, 026) is finished only as far as the experiment needs. **058 and this
+  experiment (owner decision 2026-12-20, option C):** this experiment runs now on today's step
+  mode as the baseline; 058 (roadmap-release loop) is specced while it runs and built when it
+  reports, or sooner if the owner lifts the wait; then this experiment's Chalkeus tasks are
+  re-run with 058 and compared with the baseline and the OpenCode arm.
 
 
 ### 056 — Grader parity: tell grader failures from code failures, confirm with the project's CI, calibrate per target  [status: planned]
@@ -4275,6 +4315,192 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   is an early sign the spec or plan isn't buildable, before any graded attempt (documcp 007 US1's
   failed attempts were found only after two). Cost: about one worker attempt per item that needs
   one.
+
+### 058 — Roadmap-release loop: the planning merge releases items, and a scheduled loop builds them  [status: planned]
+
+- **Description:** Today each item is released one at a time (step mode's `chalkeus:proposed`
+  label, added by an approver; lines 2349-2350) and waits for a mode approval, and its status
+  change is its own PR. The owner and the controller already plan and spec every item together and
+  merge that planning change. This item makes that merge the release (C-12, amendment
+  2026-12-20), and adds a scheduled loop that then builds the released, ready items on its own, in
+  dependency order, until a blocker stops it, so the owner can walk away and know what was planned
+  and specced gets built.
+- **Outcome:** after the owner merges a planning change to the default branch, the laptop loop
+  (step mode, 021, with the GitHub-loop watcher, 004) sees the change on its next poll, lists the
+  items that merge released, and inside the target's run window builds each released item that is
+  ready, one after another in dependency order, with no per-item label and, for low-risk items,
+  no `/approve mode`. Each item still ends in a draft PR a human merges (C-04). Merged items
+  wait for one batched status change that a human approves. The loop starts nothing outside its
+  run window, past the period budget (009, once built) or while a blocker stands, and says why.
+  It pauses and tells the owner when the target has more open issues outside the roadmap than
+  the owner's threshold, and resumes after one planning PR links or records them. The same loop
+  runs in cluster mode through the operator (011) later; 011 is not needed first.
+- **Scope (in):**
+  - **the release is the planning merge:** an item counts as released when it is on the default
+    branch, prepared (a spec and a task list exist, no open questions remain) and in a status
+    that allows work (`planned`), as left by a merge made by a listed approver. The evidence
+    records the release as that merge commit and who merged it. Readiness still comes only from
+    `spec status` (C-01, C-02);
+  - **the roadmap-change trigger:** step mode and `forge github watch` poll the default branch
+    for a new merge that changes `.specify/memory/roadmap.md` or an item's spec folder, and
+    re-read readiness when one lands. Polling, as the other laptop watchers do (line
+    2354); signed webhooks stay 010's, in cluster mode;
+  - **dependency order:** the next item is the first released, ready item in roadmap order whose
+    dependencies are `verified`; blocked items wait and are picked up when their dependency
+    becomes `verified`, as 015's queue does for released waves;
+  - **hidden tests prepared in planning:** the hidden-tests PR on the companion is reviewed and
+    merged during planning. Auto-draft (024) may still draft them, but the loop does not wait on
+    a tests PR per item after release; an item whose hidden tests are missing or unproven is
+    skipped with its readiness reason (`HIDDEN_TESTS_UNVERIFIED`, 041) and reported;
+  - **mode:** for low-risk items, no per-item `/approve mode`: the run starts under the target's
+    standing mode approval (021, bounded by attempts, retries, spend cap and deadline) or under
+    bounds the owner set for the loop. High-risk items: open question 2 (the owner accepted
+    the drafted high-risk handling on 2026-12-20, but the draft states no rule for them);
+  - **run windows:** a per-target schedule (for example nights, or certain days and hours, in a
+    named time zone) during which the loop may start items; outside it the loop waits and starts
+    nothing new. An item already running finishes under its own deadline. With a self-hosted
+    model the window may be always on. On a laptop the loop runs only while the machine is awake
+    and carries on after it wakes;
+  - **budget:** the per-attempt caps still apply; once 009 is built, its period budget is checked
+    before each item starts, and the loop pauses when the budget is used or cannot be evaluated;
+  - **blockers:** before each item the loop checks for blockers and pauses the whole loop, or
+    skips the item, with a reason (below). Loop-wide: the unlinked-issue threshold, the budget,
+    a failed `doctor`, an issue list it cannot read. Item-level: not ready, hidden tests
+    unproven, unknown work sent back to planning (033), retries used up, a crashed run (042);
+  - **unlinked-issue check:** the count of the target's open issues in spec-status's issues
+    skill group "outside the roadmap" (an issue is linked only when an item names it with a
+    capital-I `Issue #N`, and recorded out of scope only when an item's Scope (out) records
+    `Issue #N`; lowercase, back-pointers and bare `#N` do not count; extension 0.6.x, installed
+    here as 0.6.1). Above the threshold, the loop pauses before starting the next item with
+    `UNLINKED_ISSUES_OVER_THRESHOLD` and posts the count and the issues on the target. Clearing
+    is batched as in 044: the owner links each issue from an item with `Issue #N`, or records
+    it under Scope (out), in one planning PR; after that PR merges, the loop re-counts and
+    resumes. Forge never edits the roadmap and files no issue by itself;
+  - **batched status change:** after item PRs are merged and reconcile's checks pass, the
+    proposed `verified` changes for all such items go into one status PR, which a listed
+    approver merges (C-04, C-12). Whether that PR may also carry planning changes is open
+    question 5;
+  - **pause and resume by the owner:** a way to pause and resume the loop on GitHub or in the
+    terminal (the form is for the spec), recorded with who did it;
+  - **evidence and audit:** each start records why the item counted as released (merge commit,
+    merger), the window, the budget state and the unlinked-issue count at the start; each pause
+    records its reason code. The audit checks that no loop-started run lacks a recorded release
+    merge by an approver;
+  - **cluster mode later:** 011 runs the same loop and the same decisions in the cluster, with
+    the same evidence (C-11);
+  - docs: `docs/github-loop.md`, `docs/operator-guide.md` and the README's "What stays yours"
+    list (README.md lines 136-144).
+- **Scope (out):**
+  - auto-merging any PR (C-04), including the batched status PR;
+  - writing specs, tasks or the roadmap, or filing, closing or labelling issues (C-12);
+  - starting an item that is not on the default branch, not prepared, or not released;
+  - starting work from a TODO, a discovered gap or an issue that no item links (028);
+  - parallel items (015's waves); the first version builds one item at a time;
+  - cluster mode itself (011) and signed webhooks (010);
+  - building 009's period budget or 044's onboarding audit;
+  - changing hidden tests, grading or the ready gate.
+- **Depends on:** 021, 004
+- **Governed by:** C-01, C-02, C-03, C-04, C-11, C-12, C-14
+- **Addresses:** docs/prd.md §4 step 4 (Route), F6, F7
+- **Notes:** Owner direction 2026-12-20 (Tosin Akinosho, chat): humans and the agent plan locally,
+  and merging the planning change is the release, because releasing each item by hand was the
+  bottleneck against a single harness; an always-running loop then works through the ready items
+  unless there is a blocker, scheduled so model budget is not burnt unless the model is
+  self-hosted; too many open issues not linked to a roadmap item can be a blocker, cleared in one
+  planning PR; it must work on a laptop first; and it is the priority. Motivating example: the
+  owner's Persona Studio run, which linked 19 issues and left 0 outside the roadmap (the owner's
+  own figure, from his 2026-12-03 "Loop Engineering" post as recorded in the 044 draft; not
+  independently checked). **Priority and the holds:** 055 says no new features during the
+  experiment, and 053, 054 and 056 are held until it reports (057's hold was lifted 2026-12-17).
+  **Priority (owner, 2026-12-20):** 058 is the priority planned item. **055 and the holds
+  (owner decision 2026-12-20, option C):** 055 runs now on today's step mode as the baseline;
+  058 is specced while 055 runs and built when 055 reports, or sooner if the owner lifts the
+  wait; then 055's Chalkeus tasks are re-run with 058 and compared with the baseline and the
+  OpenCode arm. The holds on 053, 054 and 056 stay until 055 reports unless the owner changes
+  them.
+  **Decisions recorded (owner, 2026-12-20):** the C-12 amendment wording and the PRD step 4
+  wording change are accepted; the version bump is MAJOR, 1.58.0 to 2.0.0. The owner also
+  accepted "the drafted unlinked-issue threshold default and high-risk handling as written",
+  but the draft states no default value (open question 1) and no high-risk rule (open question
+  2), so both stay open until the owner states them.
+  **Dependencies:** 021 (step mode, verified) and 004 (GitHub loop and its watcher, verified). Not
+  009 or 044: 009 (period budget, planned) is phased in when built, and until then the loop is
+  bounded by the run window, the standing approval's spend cap and deadline, and the per-attempt
+  caps; 021's notes already say the budget "should land before standing approvals are used beyond
+  a single item" (lines 2340-2341). Whether 009 must land before the loop runs more than one
+  item is still open (owner, 2026-12-20: "we can determine"; see the open questions). 044
+  (onboarding audit, planned) shares the link rule and the batched clearing, but the
+  unlinked-issue count needs only the issues read 044 already names (`ghloop.Reader.Issues`) and
+  the skill's rule, so 058 can carry that small read itself and reuse 044's if 044 lands first.
+  **Acceptance** (kind with Calico in CI, 025; a fixture target with a fake GitHub, as 044 and
+  045 use; a stub model or the fixture worker, so no model spend):
+  (a) with the loop on, a fixture planning change merged to the default branch by a listed
+  approver releases its two prepared items; the loop starts the first ready one with no
+  `chalkeus:proposed` label and no `/approve mode`, and the evidence records the merge commit
+  and merger;
+  (b) a planning change merged by an account not in the approver list, or by the publisher
+  identity, releases nothing, and the loop records `RELEASE_NOT_BY_APPROVER`;
+  (c) an item whose spec or tasks are missing, or that has an open question, is not started and
+  is listed with its readiness reason;
+  (d) with item B depending on item A, B does not start until A is `verified`; after A's PR is
+  merged, A is proposed in the batched status change, and B starts only after that change is
+  merged by an approver;
+  (e) two merged items produce one status PR proposing both; a status PR merged by the publisher
+  or a non-approver is refused as today;
+  (f) outside the run window the loop starts no item and records `OUTSIDE_RUN_WINDOW`; inside
+  the window it starts the next one; a window set to always on starts items whenever they are
+  ready;
+  (g) with the period budget used up (009's check, or a test double until 009 is built), the
+  next item is not started and the loop records `PERIOD_BUDGET_EXHAUSTED`;
+  (h) with a threshold of 2 and 3 open issues outside the roadmap on the fake GitHub, the loop
+  starts nothing and records `UNLINKED_ISSUES_OVER_THRESHOLD`, naming the 3 issues; an issue
+  linked by lowercase `issue #N` or by `Tracked in roadmap item NNN` still counts as outside;
+  after one planning PR links two of them and records the third under Scope (out), the re-count
+  is 0 and the loop resumes;
+  (i) when the issue list cannot be read, or may be incomplete, the loop starts nothing and
+  records `ISSUE_LIST_UNAVAILABLE` (fail closed);
+  (j) stopping the loop process between items and starting it again neither starts a second run
+  of an item nor opens a second PR (040's one run per item; 042 once built);
+  (k) with the loop off, behaviour is as today: an item starts only after its per-item release;
+  (l) every loop-started run passes the audit, and no worker or publisher gains a credential.
+  **Open questions (058):**
+  1. **Threshold:** the default for open issues outside the roadmap, and whether it is a count
+     or a share. Should 0 be the default, as 044's hard stop requires zero unknown findings at
+     onboarding? Are pull requests and Chalkeus's own issues (mirror issues, `chalkeus-finding`)
+     left out of the count?
+  2. **High risk:** keep `/approve mode` for high-risk items, or let the planning merge cover
+     them? Medium risk too? The risk route in PRD step 4 has no forge command yet.
+  3. **What counts as "blocked":** which reasons pause the whole loop (unlinked issues, budget,
+     `doctor`, unreadable issues) and which only skip one item (not ready, hidden tests
+     unproven, retries used up, sent back to planning)?
+  4. **Dependency chains and the status change:** C-12 says every unblock passes through an
+     approved status change (lines 1419-1420), and an item is `verified` only when the evidence
+     supports it, which unblocks the next (lines 1336-1337). With batched status changes, does a
+     chain wait for the owner to merge the batch, or may a dependent item start once the
+     dependency's PR merge passed reconcile, with the status recorded later? The second would
+     need its own decision.
+  5. **Batched status PR:** a separate PR, or status lines carried in the owner's next planning
+     PR? And how does `/approve acceptance` fit for items whose spec lists acceptance checks?
+  6. **Run-window config:** setting names, format and time zone; default (off, or always on);
+     what happens to an item running when the window ends; how a self-hosted model is declared.
+  7. **033 (unknown work back to planning):** when the loop hits unknown work, does it skip that
+     item, send it back to planning and carry on with others, or pause? 033 today offers the
+     choice at the retry question, which a human answers.
+  8. **042 (crash recovery):** 042 leaves a crashed attempt at `awaiting-retry` so a human
+     approves before more model spend. Does the loop wait for that approval, or may it resume a
+     crashed run inside its budget? 042 is planned.
+  9. **045 (rework):** a draft PR waiting for review or rework: does the loop go on to the next
+     independent item, and does a `/rework` change anything about the schedule?
+  10. **047 (lessons):** should the loop's pauses and skips feed 047 as candidate lessons, and
+      should a candidate lesson ever pause the loop? 047's ledger changes no gate today.
+  11. **The old per-item release:** does the `chalkeus:proposed` label stay for targets that
+      leave the loop off?
+  12. **Items already on main:** when the loop is first switched on, are items already prepared
+      on the default branch treated as released, or only items merged after that?
+  13. ~~**Priority against 055 and the holds**~~ Decided 2026-12-20 (owner): option C (see the
+      priority note above).
+  14. **009 before more than one item:** must 009's period budget land before the loop runs
+      more than one item? Still open (owner, 2026-12-20: "we can determine").
 
 ## Open Questions
 
@@ -4481,4 +4707,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.58.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-17
+**Version**: 2.0.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
