@@ -208,30 +208,64 @@ CLARIFICATION; one item needs an owner decision before implementation (R0).
 - **Alternatives:** an env var or profile switch (rejected by the owner: too awkward); forge
   computing the approval itself (rejected: an agent's judgement would become the gate).
 
-## R13 — Code review for high-risk items released without a per-run answer
+## R13 — Code review for items that need one (owner, 2026-12-20)
 
-- **Decision:** target settings `FORGE_REVIEWERS` (comma-separated `user:<login>`,
-  `team:<org/slug>` or `bot:<login>`) and `FORGE_REVIEW_TRIGGER` (an optional comment body, such as
-  a review bot's trigger, posted on the draft PR). An item needs a review when its entry says
-  `- **Review:** required`, or when it is high-risk and marked `Approval: release` (forced). When
-  such an item's draft PR opens, the publisher (the only SCM writer) requests reviews from the
-  `user:`/`team:` entries and posts the trigger comment if set. The run waits at a new state,
-  `paused(awaiting-review)`, before it joins a status batch. Each loop pass reads the PR's reviews:
-  the latest review from a listed reviewer **on the graded head commit** decides — `APPROVED`, or
-  `COMMENTED` from a `bot:` reviewer whose review carries no requested changes, completes it;
-  `CHANGES_REQUESTED` records `REVIEW_CHANGES_REQUESTED` and posts on the item's issue; the owner
-  then chooses (045 rework, a new run, or closing). A head that moved fails closed as today
-  (`TREE_MISMATCH` at reconcile). Codes: `REVIEW_PENDING`, `REVIEW_CHANGES_REQUESTED`,
-  `REVIEW_NOT_CONFIGURED` (a required review and no `FORGE_REVIEWERS`: the item is refused at
-  release, never started), `REVIEW_HOST_UNSUPPORTED` (a non-GitHub host, until 037's adapters
-  can request reviews).
-- **Rationale:** the owner asked for "a code review linked to whatever reviewer system is
-  required": a list of reviewers and an optional trigger covers human reviewers, teams and review
-  bots without forge knowing any one vendor. The review sees only the public draft PR (the build's
-  change), so hidden tests and the reference stay out of reach (C-14).
-- **Alternatives:** wiring one review bot in (rejected: vendor lock-in); GitHub branch protection's
-  required reviews (rejected: it gates merging, which a human does anyway, not the status change).
+- **Decision:** an item needs a review when its entry says `- **Review:** required`, or when it is
+  high-risk and marked `Approval: release` (forced). The target names its reviewers in
+  `FORGE_REVIEWERS`, a comma-separated list of `<kind>:<who>:<rule>`:
+  - kinds: `user:<login>` and `team:<org/slug>` (GitHub review requests), `bot:<login>` (a review
+    app such as CodeRabbit or GitHub Copilot code review, started by its own install or by
+    `FORGE_REVIEW_TRIGGER`, a comment the publisher posts on the draft PR), and `chalkeus` (R15);
+  - rules: `approve` passes on an approving review on the graded head commit; `no-open-findings`
+    passes on a finished review on the graded head with none of that reviewer's review threads
+    unresolved. Humans and teams default to `approve`; bots must state their rule.
+  Facts behind the rules (checked 2026-12-20): GitHub Copilot code review only ever leaves
+  `COMMENTED` reviews (never approve or request changes), so it can only use `no-open-findings`;
+  CodeRabbit on its defaults also only comments (all its reviews on this repo's PRs #332, #335 and
+  #337 were `COMMENTED`), and with `reviews.request_changes_workflow: true` it requests changes
+  and approves once they're resolved, so it can use `approve`.
+- **High-risk items released by release** need at least one `approve` reviewer (a human, a team,
+  CodeRabbit with `request_changes_workflow`) or `chalkeus` (whose findings are structured, R15);
+  a list of `no-open-findings` bots alone is not enough for them (`REVIEW_TOO_WEAK`, refused at
+  release). `Review: required` items on lower risk may use any rule.
+- **Flow:** when the draft PR opens, the publisher (the only SCM writer) requests reviews from the
+  `user:`/`team:` entries, posts the trigger if set, adds the label `chalkeus:review-pending`, and
+  puts "Code review required before the status change: pending (<reviewers>)" at the top of the PR
+  body, so nobody merges it by accident while away; merging stays the human's call. The run waits at
+  `paused(awaiting-review)`. Each loop pass reads the reviews on the graded head: every listed
+  reviewer's rule passing completes it (the label becomes `chalkeus:reviewed`); a request for
+  changes, or open findings, records `REVIEW_CHANGES_REQUESTED` and posts on the item's issue; the
+  owner chooses (resolve the threads, a 045 rework whose new head is reviewed again, a new run, or
+  closing). A head that moved fails closed as today (`TREE_MISMATCH` at reconcile). If the PR is
+  merged before the review completes, the item still isn't proposed `verified` until it does.
+- **Codes:** `REVIEW_PENDING`, `REVIEW_CHANGES_REQUESTED`, `REVIEW_NOT_CONFIGURED` (a review needed
+  and no reviewer), `REVIEW_TOO_WEAK` (high-risk with only `no-open-findings` bots),
+  `REVIEW_HOST_UNSUPPORTED` (a non-GitHub host, until 037's adapters can request reviews). The
+  review sees only the public draft PR, never hidden tests or the reference (C-14).
+- **Alternatives:** one vendor wired in (rejected: lock-in); GitHub branch protection's required
+  reviews (rejected: it gates the merge, which a human does anyway, and Copilot doesn't count
+  toward it).
 
+## R15 — The Chalkeus reviewer (reuses 044's review skill)
+
+- **Decision:** `chalkeus` in `FORGE_REVIEWERS` runs 044's Chalkeus review skill on the item's draft
+  PR: a review agent (OpenCode, in the cluster, in its own namespace like a worker attempt) gets the
+  skill, a read-only checkout of the PR's graded head and its diff against the base, the item's
+  spec and tasks, and nothing else: never the companion, hidden tests, references or proofs (P11
+  and P11r apply to its prompt). It uses a model other than the build attempt's (as 057's
+  reference build does), under its own spend cap and deadline (`FORGE_REVIEW_SPEND_CAP_USD`,
+  default 1.00, and the worker deadline). The release merge approves it along with the run, as for
+  the build. It writes findings in 044's audit finding format (stable id, severity `blocking` or
+  `advisory`, `path:line`, what and why) to the run's evidence, and the publisher posts them as one
+  PR review (`COMMENT`, inline at `path:line`). Rule: passes when it finished and reported no
+  `blocking` finding; an `advisory` finding is shown, never blocks. A review that times out, runs
+  out of budget or can't be parsed fails closed (`REVIEW_FAILED`; the item waits for the owner).
+  It advises only: forge never applies its suggestions.
+- **Dependency:** 044's review skill. Whichever of 044 and 058 is built first builds the skill
+  (one skill, two callers: 044 on the default branch at onboarding, 058 on an item's draft PR);
+  the plan's tasks keep it in its own package so both use it.
+- **Rationale:** the owner wants Chalkeus's own reviewer as an option; it is the one reviewer whose
+  isolation and output forge controls, so it counts for high-risk items without a human.
 ## R14 — Switching safely
 
 - **Decision:** `FORGE_LOOP=on` is set once per target; day-to-day switching is per item (R12) and

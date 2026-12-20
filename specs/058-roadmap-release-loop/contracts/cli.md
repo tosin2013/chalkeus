@@ -61,7 +61,11 @@ today with no mode question. Without `--release`, `run` behaves exactly as today
   `/approve mode` with the bounds; the first `/approve mode` from a listed approver after the
   release is the item's approval.
 - **Code review:** for an item that needs one, when its draft PR opens the publisher requests
-  reviews from `FORGE_REVIEWERS`' users and teams and posts `FORGE_REVIEW_TRIGGER` if set. The step
+  reviews from `FORGE_REVIEWERS`' users and teams, posts `FORGE_REVIEW_TRIGGER` if set, starts the
+  Chalkeus reviewer if listed (its findings come back as one PR review), labels the PR
+  `chalkeus:review-pending` and says so at the top of its body. Example setting:
+  `FORGE_REVIEWERS=bot:coderabbitai[bot]:approve,bot:copilot-pull-request-reviewer[bot]:no-open-findings,chalkeus`
+  (Copilot's exact login to be confirmed on a live PR before the docs name it). The step
   log shows `007: waiting for review (REVIEW_PENDING) from bot:<login>` until a listed reviewer's
   review on the graded head completes without requested changes.
 - **Switching:** change an item's `Approval:` line in a planning PR. Pause the whole loop with

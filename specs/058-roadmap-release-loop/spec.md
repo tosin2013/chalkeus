@@ -259,10 +259,13 @@ release record is removed.
   decides. Forge MUST record whether the merged line matched the recommendation.
 - **FR-006d**: An item MAY carry `- **Review:** required`; a high-risk item marked `release` MUST be
   treated as `Review: required` whatever its line says. For such an item, when the draft pull
-  request opens, the publisher MUST request a review from the reviewer the target names (a GitHub
-  user or team, or a review bot triggered by a comment), and the item MUST NOT be proposed in a
-  status change until a review from that reviewer on the graded head completes without requested
-  changes. Until then the item waits with `REVIEW_PENDING`; requested changes give
+  request opens, the publisher MUST request a review from the reviewers the target names (a GitHub
+  user or team, a review app such as CodeRabbit or GitHub Copilot code review, or Chalkeus's own
+  reviewer from 044's review skill), each with a pass rule (an approving review, or a finished
+  review with no open findings), and MUST label the pull request as waiting for review. The item
+  MUST NOT be proposed in a status change until every listed reviewer's rule passes on the graded
+  head. A high-risk item released this way MUST have at least one reviewer that approves or
+  Chalkeus's reviewer; comment-only bots alone are refused (`REVIEW_TOO_WEAK`). Until then the item waits with `REVIEW_PENDING`; requested changes give
   `REVIEW_CHANGES_REQUESTED` and the owner decides (a rework under 045, a new run, or closing it).
   Independent items go on. A target that requires reviews but names no reviewer, or a host whose
   review requests forge can't make, MUST refuse to release such items (`REVIEW_NOT_CONFIGURED`,
