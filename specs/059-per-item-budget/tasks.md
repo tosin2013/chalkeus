@@ -73,6 +73,8 @@ contracts/cli.md, quickstart.md)
 - [X] T027 Run `go vet ./... && go test ./...`; fix any failure
 - [ ] T028 Live check (needs the cluster and the owner): quickstart 1–3 and 7 on a documcp item; record the result in this file
 
+Built note: the pipeline tests of T013, T016, T019 and T023 are in internal/pipeline/itembudget_test.go.
+
 ## Dependencies
 
 - Phase 2 blocks all stories. T003 → T004; T005 → T006.
