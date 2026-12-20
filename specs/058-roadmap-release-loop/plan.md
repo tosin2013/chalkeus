@@ -36,7 +36,7 @@ nothing changes. Implementation waits for 055 (option C) and for the constitutio
 | II. Gates fail closed | Every loop-wide gate pauses on doubt: no window, incomplete issue list, unreadable budget, unverifiable release (R3, R5, R7) | pass |
 | III. Evidence defines done | Runs keep the full ladder; `verified` only through the approved batched status change; AU16 audits the release (R10) | pass |
 | IV. Least privilege | The loop reads with the operator's token as step mode does today; only the publisher pushes the batched status commit and posts on the control issue (R4, R8) | pass |
-| V. Humans approve, humans merge | Humans merge every pull request and approve status changes and high-risk runs; **low-risk runs start without a per-run mode confirmation, which principle V 1.1.0 forbids as written** | **owner decision needed (R0): amend V to match C-12 before implementation** |
+| V. Humans approve, humans merge | Humans merge every pull request and approve status changes and high-risk runs; **low-risk runs start without a per-run mode confirmation, which principle V 1.1.0 forbids as written** | **passes once constitution 2.0.0 (PR #339, R0) is merged; until then, owner decision pending** |
 | VI. Build on | Extends step mode, the watcher, reconcile and the approval reader; no new service | pass |
 | VII. Repeatable and portable | Laptop first (kind); cluster mode is 011's; settings are per-target profile values; zones by IANA name | pass |
 

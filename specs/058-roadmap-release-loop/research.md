@@ -10,7 +10,7 @@ CLARIFICATION; one item needs an owner decision before implementation (R0).
   risk/mode suggestion before any loop is staged, and merges every PR. The system … MUST NOT
   auto-merge or start a loop on its own." Roadmap 2.0.0 amended C-12 and the PRD (step 4) for 058
   on 2026-12-20; the constitution was not amended (still 1.1.0, 2026-11-13).
-- **Decision (proposed):** amend principle V (MINOR, 1.1.0 → 1.2.0) in the PRD's words: with the
+- **Decision (proposed):** amend principle V (MAJOR, 1.1.0 → 2.0.0, proposed in PR #339) in the PRD's words: with the
   roadmap-release loop switched on for a target, the human's merge of the planning change confirms
   the released low- and medium-risk items under the bounds the owner set once for the loop; a
   high-risk item still needs its own mode confirmation; the system still never merges and never
