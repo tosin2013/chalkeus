@@ -136,3 +136,14 @@ func TestBuildNotBuilt(t *testing.T) {
 		}
 	}
 }
+
+// A target on another Git host is refused before any build (the PR goes through GitHub).
+func TestBuildRefusesOtherHosts(t *testing.T) {
+	f := &refFakes{need: Need{Needed: true}, outcome: built}
+	e := refEnv(t, f)
+	e.OpenPR = nil
+	e.Target.SCM = "gitlab"
+	if _, err := Build(context.Background(), e, "007", "", false, "command"); code(err) != CodeReferenceHost || f.built != 0 {
+		t.Fatalf("%v built=%d", err, f.built)
+	}
+}

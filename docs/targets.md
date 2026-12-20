@@ -668,7 +668,8 @@ opens it on the companion for you to review (roadmap 057):
   patch itself, and never a hidden test's name or output.
 - **When it refuses** (exit 10, nothing started): `REFERENCE_EXISTS` (the companion has a current
   one; `--replace` builds a new one anyway), `REFERENCE_NONE_RECORDED`,
-  `REFERENCE_NO_HIDDEN_TESTS` (neither merged tests nor an open draft PR),
+  `REFERENCE_NO_HIDDEN_TESTS` (no merged hidden tests; tests still in a draft PR count as none:
+  merge them first), `REFERENCE_HOST_UNSUPPORTED` (the companion PR goes through GitHub),
   `REFERENCE_MODEL_SAME`, `REFERENCE_BASE_FAILS` (the project's tests fail on today's code), and
   `REFERENCE_ISOLATION`.
 - **When the build fails** (exit 1, no PR): `REFERENCE_NOT_BUILT` or `REFERENCE_CAPPED`, with the
@@ -677,9 +678,8 @@ opens it on the companion for you to review (roadmap 057):
   any run. Run the command again when you have; forge never retries on its own.
 
 **Automatically.** With `FORGE_REFERENCE_AUTO=on` (default off), each `author watch` pass with
-nothing to draft builds at most one needed reference: an item whose hidden tests are merged or in
-an open draft PR, with no reference or a stale forge-built one, and at least
-`FORGE_REFERENCE_MIN_TASKS` tasks (default 5; smaller items are skipped with the reason). It
+nothing to draft builds at most one needed reference: an item whose hidden tests are merged,
+with no reference or a stale forge-built one, and at least `FORGE_REFERENCE_MIN_TASKS` tasks (default 5; smaller items are skipped with the reason). It
 tries once per item, slice and spec version, whatever the result. Step mode never builds one.
 `doctor --target` shows the reference model, and `doctor --item` whether the item needs one.
 

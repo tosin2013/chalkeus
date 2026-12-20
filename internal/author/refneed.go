@@ -109,7 +109,11 @@ func ReferenceNeed(in NeedInputs) Need {
 	switch {
 	case n.Reference == RefNoneRecorded:
 		n.Code, n.Reason = CodeReferenceNoneRecorded, refDetail[CodeReferenceNoneRecorded]
-	case in.Hidden != HiddenMerged && in.Hidden != HiddenDraftOpen:
+	case in.Hidden == HiddenDraftOpen:
+		// The build records the hidden tests' paths (P11, R01) from the companion's default
+		// branch; a draft's tests aren't there yet, so the build couldn't prove it kept them out.
+		n.Code, n.Reason = CodeReferenceNoHiddenTests, "the hidden tests are still in an open draft pull request: merge it, then build the reference"
+	case in.Hidden != HiddenMerged:
 		n.HiddenTests = HiddenNone
 		n.Code, n.Reason = CodeReferenceNoHiddenTests, refDetail[CodeReferenceNoHiddenTests]
 	case n.Reference == RefPresent:

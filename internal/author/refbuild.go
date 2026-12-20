@@ -96,6 +96,9 @@ func Build(ctx context.Context, e RefEnv, item, sliceID string, replace bool, st
 		rec.Result, rec.Code, rec.Detail = "refused", code, why
 		return rec, &Error{Code: code, Detail: why}
 	}
+	if !t.Host().IsGitHub() && e.OpenPR == nil { // refuse before spending on a build it couldn't publish
+		return refuse(CodeReferenceHost, refDetail[CodeReferenceHost])
+	}
 	res, err := e.Ready(t, item, sliceID)
 	if err != nil {
 		return nil, err

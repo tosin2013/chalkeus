@@ -385,6 +385,12 @@ func (p *P) prepareItem(run *evidence.Run) error {
 			return fmt.Errorf("companion repository %s: %v", p.Target.CompanionRepo, err)
 		}
 		dirs, earlier := overlayFolders(run, p.Target.CompanionItemDir(item))
+		for _, dir := range dirs {
+			if _, err := os.Stat(filepath.Join(cdir, filepath.FromSlash(dir))); err != nil {
+				_ = os.RemoveAll(cdir)
+				return fmt.Errorf("%s has no %s/ on its default branch: the hidden tests must be merged first", p.Target.CompanionRepo, dir)
+			}
+		}
 		// 057: a candidate reference's grader never gets its item's hidden tests (research R2); the
 		// tarball is built only for the record of their paths and hashes (P11, R01), then dropped.
 		tarb, c, err := grader.OverlayDirs(cdir, p.Target.CompanionRepo, commit, dirs, item)

@@ -175,7 +175,15 @@ func (p *P) BuildReference(dir, id, item string, res readiness.Result, model str
 	if b.Report["result"] != "pass" {
 		return finish(RefNotBuilt, "grading failed")
 	}
-	patch, files, err := diffOfChange(g.SnapshotBundle, filepath.Join(adir, "change.bundle"), res.Commit)
+	// The worker built on the parentless snapshot commit (the manifest commit included, 029), not
+	// on the target's commit, which the snapshot bundle doesn't hold; Base keeps the target's
+	// commit for provenance.
+	snap, _ := run.State["snapshot"].(map[string]any)
+	snapCommit, _ := snap["snapshot_commit"].(string)
+	if snapCommit == "" {
+		return finish(RefHarness, "the run records no snapshot commit")
+	}
+	patch, files, err := diffOfChange(g.SnapshotBundle, filepath.Join(adir, "change.bundle"), snapCommit)
 	if err != nil {
 		return finish(RefHarness, "the change could not be turned into a patch: "+err.Error())
 	}

@@ -136,8 +136,11 @@ both a hidden-tests pull request and a reference pull request without a command.
 
 - **FR-001**: Forge MUST offer an owner command that builds a reference for one item or slice of
   a target, and refuse with a distinct code when the item already has a reference, is marked
-  `reference: none`, has no hidden tests (neither merged on the companion nor an open
-  draft pull request for them), or fails readiness.
+  `reference: none`, has no hidden tests merged on the companion (tests still in an open draft
+  pull request are refused with the same code: the build records the hidden tests' paths for
+  P11 and R01 from the companion's default branch, so it can't run before they are there; PR
+  review, 2026-12-17), is on a Git host other than GitHub (`REFERENCE_HOST_UNSUPPORTED`, refused
+  before any build), or fails readiness.
 - **FR-002**: The reference MUST be built in a sandboxed Job with the same isolation as a build
   worker (no SCM credential, egress only to the model host and declared registries, its own caps
   and deadline) and the same inputs a worker gets (spec, plan, tasks, base).
@@ -195,8 +198,9 @@ both a hidden-tests pull request and a reference pull request without a command.
 
 ## Assumptions
 
-- The reference is built from the same inputs as a worker; it does not need the hidden tests to be
-  written first, so it can run while the test author drafts.
+- The reference is built from the same inputs as a worker and never reads the hidden tests, but it
+  runs only once they are merged: the isolation checks need their paths. Building while the tests
+  are still a draft (reading the draft PR's file list as the inventory) is a possible follow-up.
 - Default size threshold: an item or slice with 5 or more tasks needs a reference; smaller ones may
   still ask for one by command. The owner can change it per target.
 - The reference Job's caps default to one worker attempt's caps for the target.

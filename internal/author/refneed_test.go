@@ -55,7 +55,7 @@ func TestReferenceNeed(t *testing.T) {
 		small  bool
 	}{
 		{"needed, merged", NeedInputs{SpecSHA256: "now", Tasks: 9, MinTasks: 5, Hidden: HiddenMerged}, true, "", RefNoFile, false},
-		{"needed, draft open", NeedInputs{Tasks: 5, MinTasks: 5, Hidden: HiddenDraftOpen}, true, "", RefNoFile, false},
+		{"draft open: merge first", NeedInputs{Tasks: 5, MinTasks: 5, Hidden: HiddenDraftOpen}, false, CodeReferenceNoHiddenTests, RefNoFile, false},
 		{"no hidden tests", NeedInputs{Tasks: 9, MinTasks: 5, Hidden: HiddenNone}, false, CodeReferenceNoHiddenTests, RefNoFile, false},
 		{"none recorded", NeedInputs{Tasks: 9, MinTasks: 5, Hidden: HiddenMerged, NoneRecorded: true}, false, CodeReferenceNoneRecorded, RefNoneRecorded, false},
 		{"hand-written present", NeedInputs{SpecSHA256: "now", Tasks: 9, MinTasks: 5, Hidden: HiddenMerged, Reference: []byte("diff --git a/f b/f\n")}, false, CodeReferenceExists, RefPresent, false},

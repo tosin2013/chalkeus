@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/tosin2013/chalkeus/internal/evidence"
+	"github.com/tosin2013/chalkeus/internal/fixture"
 	"github.com/tosin2013/chalkeus/internal/stage"
 )
 
@@ -61,45 +62,65 @@ func TestHiddenFilesAndTarNames(t *testing.T) {
 	}
 }
 
-// T011: the patch comes from the change bundle against the base, and an empty change is refused.
+// T011: the patch comes from the change bundle against the parentless snapshot commit the
+// worker built on (not the target's commit, which the snapshot bundle doesn't hold), and an
+// empty change is refused.
 func TestDiffOfChange(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git")
 	}
 	dir := t.TempDir()
-	repo := filepath.Join(dir, "repo")
-	git := func(args ...string) string {
+	run := func(d string, args ...string) string {
 		t.Helper()
 		c := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@invalid"}, args...)...)
-		c.Dir = repo
+		c.Dir = d
 		out, err := c.CombinedOutput()
 		if err != nil {
 			t.Fatalf("git %v: %v %s", args, err, out)
 		}
 		return strings.TrimSpace(string(out))
 	}
-	_ = os.MkdirAll(repo, 0o755)
-	git("init", "-q", "-b", "main")
-	_ = os.WriteFile(filepath.Join(repo, "app.ts"), []byte("a\n"), 0o644)
-	git("add", "-A")
-	git("commit", "-qm", "base")
-	base := git("rev-parse", "HEAD")
-	snap := filepath.Join(dir, "snapshot.bundle")
-	git("bundle", "create", "-q", snap, "main")
+	target := filepath.Join(dir, "target")
+	_ = os.MkdirAll(target, 0o755)
+	run(target, "init", "-q", "-b", "main")
+	_ = os.WriteFile(filepath.Join(target, "app.ts"), []byte("a\n"), 0o644)
+	run(target, "add", "-A")
+	run(target, "commit", "-qm", "one")
+	_ = os.WriteFile(filepath.Join(target, "app.ts"), []byte("a2\n"), 0o644)
+	run(target, "commit", "-qam", "two")
+	base := run(target, "rev-parse", "HEAD")
+	snapBundle := filepath.Join(dir, "snapshot.bundle")
+	snap, err := fixture.Snapshot(target, base, snapBundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := filepath.Join(dir, "work") // the worker: a clone of the snapshot bundle
+	run(dir, "clone", "-q", snapBundle, work)
+	if got := run(work, "rev-parse", "HEAD"); got != snap {
+		t.Fatalf("worker HEAD %s, snapshot %s", got, snap)
+	}
+	run(work, "commit", "-q", "--allow-empty", "-m", "nothing")
 	empty := filepath.Join(dir, "empty.bundle")
-	git("commit", "-q", "--allow-empty", "-m", "nothing")
-	git("bundle", "create", "-q", empty, base+"..HEAD")
-	if _, _, err := diffOfChange(snap, empty, base); err == nil {
+	run(work, "bundle", "create", "-q", empty, snap+"..HEAD")
+	if _, _, err := diffOfChange(snapBundle, empty, snap); err == nil {
 		t.Fatal("an empty change gave a patch")
 	}
-	_ = os.WriteFile(filepath.Join(repo, "app.ts"), []byte("b\n"), 0o644)
-	_ = os.WriteFile(filepath.Join(repo, "registry.ts"), []byte("r\n"), 0o644)
-	git("add", "-A")
-	git("commit", "-qm", "change")
+	_ = os.WriteFile(filepath.Join(work, "app.ts"), []byte("b\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(work, "registry.ts"), []byte("r\n"), 0o644)
+	run(work, "add", "-A")
+	run(work, "commit", "-qm", "change")
 	change := filepath.Join(dir, "change.bundle")
-	git("bundle", "create", "-q", change, base+"..HEAD")
-	patch, files, err := diffOfChange(snap, change, base)
-	if err != nil || files != 2 || !strings.Contains(string(patch), "registry.ts") {
+	run(work, "bundle", "create", "-q", change, snap+"..HEAD")
+	if _, _, err := diffOfChange(snapBundle, change, base); err == nil {
+		t.Fatal("the target's commit isn't in the snapshot bundle; diffing against it must fail")
+	}
+	patch, files, err := diffOfChange(snapBundle, change, snap)
+	if err != nil || files != 2 || !strings.Contains(string(patch), "registry.ts") || !strings.Contains(string(patch), "-a2") {
 		t.Fatalf("patch files=%d err=%v\n%s", files, err, patch)
 	}
+	// The patch applies to the target's own commit (what `author prove` applies it to).
+	run(target, "checkout", "-q", base)
+	pf := filepath.Join(dir, "ref.patch")
+	_ = os.WriteFile(pf, patch, 0o644)
+	run(target, "apply", "--check", pf)
 }
