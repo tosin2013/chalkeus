@@ -312,7 +312,7 @@ func ApplyRunChoices(target []string, rc readiness.RunChoices, isFree func(strin
 		source = "item"
 	}
 	var excluded []string
-	if rc.HighRisk() && !(rc.Model != "" && isFree(rc.Model)) {
+	if rc.HighRisk() && (rc.Model == "" || !isFree(rc.Model)) {
 		var kept []string
 		for _, m := range order {
 			if isFree(m) {

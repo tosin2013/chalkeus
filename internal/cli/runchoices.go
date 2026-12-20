@@ -130,7 +130,7 @@ func targetRoadmap(t config.Target) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer os.RemoveAll(d)
+	defer func() { _ = os.RemoveAll(d) }()
 	raw, err := os.ReadFile(filepath.Join(d, ".specify", "memory", "roadmap.md"))
 	return string(raw), err
 }
