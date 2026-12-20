@@ -71,3 +71,73 @@ func TestAuthorDeadline(t *testing.T) {
 		t.Fatalf("raised %d", got)
 	}
 }
+
+// 059 part 2 (T006): a deadline maximum below the worker deadline is a profile error.
+func TestCheckTargetDeadlineMaximum(t *testing.T) {
+	c := catalog(t)
+	lock := map[string]string{"TOOLCHAIN_NODE24_IMAGE": "r/x@sha256:" + strings.Repeat("b", 64)}
+	if err := CheckTarget(c, lock, config.Target{Name: "g", Toolchain: "node24", MaxWorkerDeadlineS: 5400}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tg := range []config.Target{
+		{Name: "g", Toolchain: "node24", MaxWorkerDeadlineS: 600},                         // below the catalog's 1200
+		{Name: "g", Toolchain: "node24", WorkerDeadlineS: 2400, MaxWorkerDeadlineS: 1800}, // below the raised 2400
+	} {
+		err := CheckTarget(c, lock, tg)
+		if err == nil || !strings.Contains(err.Error(), names.Display("PILOT_MAX_WORKER_DEADLINE_S")) {
+			t.Errorf("%+v: %v", tg, err)
+		}
+	}
+}
+
+// 059 part 2 (T008): an item's Budget/Deadline within the target's maximums.
+func TestApplyItem(t *testing.T) {
+	base := Budget{Worker: Role{CPU: "2", Memory: "2Gi", DeadlineS: 1200, SoftMarginS: SoftMarginS}, Raised: []string{}, Source: "catalog:node24"}
+	maxed := config.Target{MaxSpendCapUSD: 5, MaxWorkerDeadlineS: 5400}
+
+	b, code, _ := ApplyItem(base, 0, 0, config.Target{}, 1)
+	if code != "" || b.SpendCapUSD != 1 || b.SpendSource != "default" || b.DeadlineSource != "default" || b.Worker.DeadlineS != 1200 ||
+		b.MaxSpendCapUSD != 1 || b.MaxDeadlineS != 1200 || b.MaxSpendSource != "default" || b.MaxDeadlineSource != "default" || b.ItemChoice() {
+		t.Fatalf("no lines: %+v %s", b, code)
+	}
+	if b, code, _ = ApplyItem(base, 0, 3600, maxed, 1); code != "" || b.Worker.DeadlineS != 3600 || b.DeadlineSource != "item" || b.SpendSource != "default" || !b.ItemChoice() {
+		t.Fatalf("deadline only: %+v %s", b, code)
+	}
+	if b.Worker.SoftDeadlineS() != 3600-SoftMarginS || b.MaxSpendSource != "target" || b.MaxDeadlineS != 5400 {
+		t.Fatalf("soft deadline and maximums: %+v", b)
+	}
+	if b, code, _ = ApplyItem(base, 3, 0, maxed, 1); code != "" || b.SpendCapUSD != 3 || b.SpendSource != "item" {
+		t.Fatalf("budget within max: %+v %s", b, code)
+	}
+	if b, code, _ = ApplyItem(base, 0.5, 0, config.Target{}, 1); code != "" || b.SpendCapUSD != 0.5 {
+		t.Fatalf("lower without a maximum: %+v %s", b, code)
+	}
+	if base.Worker.DeadlineS != 1200 || base.SpendCapUSD != 0 {
+		t.Fatalf("ApplyItem must not change its input: %+v", base)
+	}
+	for name, c := range map[string]struct {
+		spend    float64
+		deadline int
+		tg       config.Target
+		want     []string
+	}{
+		"spend, no max":    {3, 0, config.Target{}, []string{"$1.00", "the default", "FORGE_MAX_SPEND_CAP_USD"}},
+		"spend over max":   {8, 0, maxed, []string{"$5.00", "target maximum"}},
+		"deadline, no max": {0, 3600, config.Target{}, []string{"20 min", "the default", "FORGE_MAX_WORKER_DEADLINE_S"}},
+		"deadline over":    {0, 7200, maxed, []string{"90 min", "target maximum"}},
+	} {
+		_, code, detail := ApplyItem(base, c.spend, c.deadline, c.tg, 1)
+		if code != "ITEM_BUDGET_OVER_MAX" {
+			t.Errorf("%s: code %q", name, code)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(detail, w) {
+				t.Errorf("%s: %q lacks %q", name, detail, w)
+			}
+		}
+	}
+	// A spend maximum below forge.env's default is the profile's error, not the item's.
+	if _, code, detail := ApplyItem(base, 0, 0, config.Target{MaxSpendCapUSD: 0.5}, 1); code != "TARGET_INVALID" || !strings.Contains(detail, "FORGE_MAX_SPEND_CAP_USD") {
+		t.Fatalf("max below default: %s %s", code, detail)
+	}
+}

@@ -15,6 +15,6 @@ total (per attempt × (1 + retry limit)). Values of an item without lines read a
 At the maximum: `item NNN is at the target's maximum (90 min); only the target's owner can raise FORGE_MAX_WORKER_DEADLINE_S`.
 
 ## `forge budget --recommend --target <t> --item <NNN> [--json]` (new, read-only, ClassFree)
-Prints `  - Budget recommended: $2.50, 50m — 3 passing attempts on <t>: at most $1.90 and 41 min; +25%`.
+Prints `  - Budget recommended: $2.50, 52m — 3 passing attempts on <t>: at most $1.90 and 41 min; +25%`.
 `--json`: `{budget_usd, deadline_s, reasons:[…], history:{passing, max_spend_usd, max_minutes}, maximums:{…}}`.
 Never writes a file.

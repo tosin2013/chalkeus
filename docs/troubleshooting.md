@@ -45,6 +45,7 @@ instead.
 | `GitHub App: NOT OK`, or `GitHub App token: …` | [GitHub App problems](#github-app) |
 | An item run refuses with `ITEM_…`, `INPUT_TOO_LARGE`, `OPEN_ITEM_PR` or `TOOLCHAIN_UNAVAILABLE` | [Item not prepared](#item-not-ready) |
 | An item run, gate or retry refuses with `ITEM_MODEL_…`, `ITEM_NO_ALLOWED_MODEL` or `ITEM_MODEL_FREE_HIGH_RISK` | [Item model refused](#item-model-refused) |
+| An item run or gate refuses with `ITEM_BUDGET_INVALID` or `ITEM_BUDGET_OVER_MAX`, or a profile's `FORGE_MAX_…` is refused | [Item budget refused](#item-budget-refused) |
 | A slice run refuses with `SLICE_…` or `ITEM_PARTLY_SLICED` | [Slice refused](#slice-refused) |
 | A slice baseline fails with `EARLIER_SLICE_BROKEN_ON_BASE` | [Slice baseline](#slice-earlier-broken) |
 | An item run fails with `BASELINE_SUITE_FAILS` or `BASELINE_HIDDEN_PASSES` | [Baseline fails](#item-baseline) |
@@ -635,6 +636,25 @@ These entries apply only with `FORGE_GITHUB_ISSUES=on` or `FORGE_GITHUB_APPROVAL
 - **Confirm:** `./chalkeus forge gate --target <name> --item NNN` prints `"decision": "allow"`
   and the `model: …` line you expect.
 - **Source:** `internal/readiness/runchoices.go`, `internal/pipeline/models.go`.
+
+<a id="item-budget-refused"></a>
+### Item budget refused: `ITEM_BUDGET_INVALID` or `ITEM_BUDGET_OVER_MAX`
+
+- **Symptom:** `./chalkeus forge gate` or `run --target <name> --item NNN` exits 10 with one of
+  these codes before any worker starts; or the target profile is refused (`TARGET_INVALID`)
+  naming `FORGE_MAX_SPEND_CAP_USD` or `FORGE_MAX_WORKER_DEADLINE_S`.
+- **Cause and fix, by code** (the lines are under the item's **Notes**, [targets: an item's own
+  budget](targets.md#2-configure-the-target)):
+  - `ITEM_BUDGET_INVALID`: a `Budget:` isn't a dollar amount above 0 with at most 2 decimals, a
+    `Deadline:` isn't a time like `60m` or is under 7 minutes, or a line appears twice. Fix it.
+  - `ITEM_BUDGET_OVER_MAX`: the value is above the limit the message names. Lower it, or have
+    the target's owner declare or raise the maximum in the target profile. Without a declared
+    maximum the default is the limit, so an item may only lower.
+  - `TARGET_INVALID` on a `FORGE_MAX_…` key: a maximum is below its default (forge.env's spend
+    cap, or the worker deadline). Raise the maximum or remove it.
+- **Confirm:** `./chalkeus forge gate --target <name> --item NNN` prints `"decision": "allow"`
+  and the `budget: …` line you expect.
+- **Source:** `internal/readiness/runchoices.go`, `internal/images/budget.go`.
 
 <a id="slice-refused"></a>
 ### Slice refused: `SLICE_…` or `ITEM_PARTLY_SLICED`

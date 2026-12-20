@@ -177,6 +177,10 @@ type ModelRow struct {
 	Minutes            float64        `json:"minutes"`
 	Tokens             int            `json:"tokens"`
 	CostUSD            *float64       `json:"cost_usd"`
+	// 059 part 2: passing attempts and the most one of them needed (for `forge budget`; not printed).
+	PassingAttempts int     `json:"-"`
+	MaxPassSpendUSD float64 `json:"-"`
+	MaxPassMinutes  float64 `json:"-"`
 }
 
 func modelResults(roots []string, target, since string, private map[string]bool) (rows []ModelRow, read, skipped int) {
@@ -272,7 +276,17 @@ func modelResults(roots []string, target, since string, private map[string]bool)
 							*r.CostUSD += c
 						}
 					}
-					r.Minutes += times[fmt.Sprintf("%s-%d", task, n)]
+					mins := times[fmt.Sprintf("%s-%d", task, n)]
+					r.Minutes += mins
+					if a["result"] == "pass" || a["state"] == "passed" {
+						r.PassingAttempts++
+						r.MaxPassMinutes = max(r.MaxPassMinutes, mins)
+						if sp, ok := a["spend"].(map[string]any); ok {
+							if c, ok := sp["cost_usd"].(float64); ok {
+								r.MaxPassSpendUSD = max(r.MaxPassSpendUSD, c)
+							}
+						}
+					}
 					for _, id := range failedChecks(filepath.Join(d, "attempts", fmt.Sprintf("%s-%d", task, n), "grade.json")) {
 						r.FailedChecks[id]++
 					}

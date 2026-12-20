@@ -3,6 +3,7 @@ package diagnose
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -82,6 +83,49 @@ type Diagnosis struct {
 	Text      string   `json:"text"`
 }
 
+// ItemBudget is what "raise the budget" needs to name an item's Notes line (059 part 2, R6).
+type ItemBudget struct {
+	Item              string
+	SpendCapUSD       float64
+	DeadlineS         int
+	MaxSpendCapUSD    float64
+	MaxDeadlineS      int
+	MaxSpendSource    string // "target" | "default"
+	MaxDeadlineSource string
+}
+
+// raiseLine is the item's "raise the budget" advice for a deadline or spend stop: the current
+// value plus 50% (rounded up to a whole minute or $0.25), capped at the maximum; at the maximum it
+// says who can allow more and suggests no value.
+func (ib ItemBudget) raiseLine(spend bool) string {
+	limit := func(v, src, key string) string {
+		if src == "target" {
+			return fmt.Sprintf("is at the target's maximum (%s); only the target's owner can raise %s", v, key)
+		}
+		return fmt.Sprintf("is at the limit (%s, the default: no maximum declared); only the target's owner can allow more with %s", v, key)
+	}
+	maxText := func(v, src string) string {
+		if src == "target" {
+			return "target maximum " + v
+		}
+		return "limit " + v + ", the default"
+	}
+	if spend {
+		mx := fmt.Sprintf("$%.2f", ib.MaxSpendCapUSD)
+		if ib.SpendCapUSD >= ib.MaxSpendCapUSD-1e-9 {
+			return fmt.Sprintf("item %s %s", ib.Item, limit(mx, ib.MaxSpendSource, "FORGE_MAX_SPEND_CAP_USD"))
+		}
+		sug := math.Min(math.Ceil(ib.SpendCapUSD*1.5/0.25-1e-9)*0.25, ib.MaxSpendCapUSD)
+		return fmt.Sprintf("raise the budget: add \"  - Budget: $%.2f\" under item %s's Notes (%s), then a new run (a run keeps the budget it started with)", sug, ib.Item, maxText(mx, ib.MaxSpendSource))
+	}
+	mx := fmt.Sprintf("%d min", ib.MaxDeadlineS/60)
+	if ib.DeadlineS >= ib.MaxDeadlineS {
+		return fmt.Sprintf("item %s %s", ib.Item, limit(mx, ib.MaxDeadlineSource, "FORGE_MAX_WORKER_DEADLINE_S"))
+	}
+	sug := min(int(math.Ceil(float64(ib.DeadlineS)*1.5/60)), ib.MaxDeadlineS/60)
+	return fmt.Sprintf("raise the budget: add \"  - Deadline: %dm\" under item %s's Notes (%s), then a new run (a run keeps the budget it started with)", sug, ib.Item, maxText(mx, ib.MaxDeadlineSource))
+}
+
 // Input is everything a diagnosis reads. FromDir fills it from an attempt's evidence folder.
 type Input struct {
 	Task         string
@@ -106,6 +150,9 @@ type Input struct {
 	// no trigger.
 	Extensions         []string
 	PrevDeadlineNoTrig bool
+	// ItemBudget is an item run's budget fixed at run start (059 part 2), nil for fixture runs and
+	// runs from before it; "raise the budget" then names the item's Notes line.
+	ItemBudget *ItemBudget
 	// The worker container's end, from job.json: "OOMKilled" when Kubernetes killed it for memory.
 	ContainerReason string
 	ContainerExit   int
@@ -238,7 +285,7 @@ func Diagnose(in Input) Diagnosis {
 	if d.Recommend == BackToPlanning {
 		d.Tools = tools(d, in, len(in.FailedChecks) > 0 && containsPrefix(in.FailedChecks, "G4"))
 	}
-	d.Text = render(d, research, manifests)
+	d.Text = render(d, research, manifests, in.ItemBudget)
 	return d
 }
 
@@ -342,7 +389,7 @@ func globRegexp(g string) *regexp.Regexp {
 	return regexp.MustCompile(b.String())
 }
 
-func render(d Diagnosis, research, manifests []string) string {
+func render(d Diagnosis, research, manifests []string, ib *ItemBudget) string {
 	var b strings.Builder
 	head := fmt.Sprintf("  diagnosis of attempt %d (%s): %s", d.Attempt, d.Task, d.Ended)
 	if d.Ended == "deadline" && d.DeadlineS > 0 {
@@ -394,7 +441,11 @@ func render(d Diagnosis, research, manifests []string) string {
 				key = "FORGE_WORKER_MEMORY"
 			}
 		}
-		fmt.Fprintf(&b, "    raise the budget: %s in the target profile, then a new run (a run keeps the budget it started with)\n", key)
+		if ib != nil && key != "FORGE_WORKER_MEMORY" { // 059 part 2: an item choice, not the profile's
+			fmt.Fprintf(&b, "    %s\n", ib.raiseLine(d.Ended == "spend_cap"))
+		} else {
+			fmt.Fprintf(&b, "    raise the budget: %s in the target profile, then a new run (a run keeps the budget it started with)\n", key)
+		}
 	}
 	b.WriteString("  your choice: approve retry, or end the run with `replan` (you decide; forge does neither)\n")
 	return b.String()

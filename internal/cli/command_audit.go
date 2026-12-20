@@ -34,6 +34,7 @@ var CommandAudit = map[string]string{
 	"github":          ClassFree, // sync and drift mirror; watch resumes only after a human's approval or merge
 	"import-opencode": ClassFree, // copies the operator's own model config into the config folder
 	"models":          ClassFree, // 052: lists models and per-model results; reads only
+	"budget":          ClassFree, // 059 part 2: recommends a per-item budget from past runs; reads only
 }
 
 // AskRulePrefixes are the command forms the repository's harness rules must cover for each ask

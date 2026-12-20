@@ -418,6 +418,27 @@ FORGE_GITHUB_ISSUES=off
   least 2 items; list order breaks ties) for you to paste; it changes nothing.
   `./chalkeus forge gate` prints the model the run would use. Refusals:
   [troubleshooting: item model refused](troubleshooting.md#item-model-refused).
+- **An item's own budget** (059). Under the same **Notes** list, an item may set its spend cap
+  and deadline per build attempt:
+
+  ```markdown
+    - Budget: $3
+    - Deadline: 60m
+    - Budget recommended: $2.50, 52m — 3 passing attempts on documcp: at most $1.90 and 41 min; +25%
+  ```
+
+  `Budget:` takes `$3`, `$2.50` or `2.5` (US dollars); `Deadline:` takes `60m`, `90 min`, `1h30m`
+  or `2h`, at least 7 minutes (the worker stops 2 minutes before its deadline). The values may go
+  up to the target's maximums, `FORGE_MAX_SPEND_CAP_USD` and `FORGE_MAX_WORKER_DEADLINE_S`;
+  without them the defaults (forge.env's spend cap, the worker deadline) are the maximums, so an
+  item may only lower. A maximum below its default is a profile error. A run fixes its budget
+  when it starts: every attempt and retry uses it, even if forge.env or the Notes change. The
+  mode and `./chalkeus forge gate` show the values, their source, the maximums and the most the
+  run can spend; audit row AU16 checks each attempt ran with them. When a retry's diagnosis says
+  to raise the budget, it names the Notes line to add. `./chalkeus forge budget --recommend
+  --target <name> --item NNN` prints the `Budget recommended:` line from the target's past
+  passing attempts (at least 2; +25%, within the maximums); it's advice only and changes
+  nothing. Refusals: [troubleshooting: item budget refused](troubleshooting.md#item-budget-refused).
 - **A private target** (052): `FORGE_PRIVATE=on` means the target never uses a free or
   contributor model (they may train on requests), even with the opt-in, and its results appear in
   `./chalkeus forge models` only when you name it with `--target`.

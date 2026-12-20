@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +34,17 @@ type Limits struct {
 	Memory        string
 	DeadlineS     int
 	SoftDeadlineS int // seconds after the harness starts at which the watchdog stops it (0 = none)
+	// SpendCapUSD is the run's per-attempt spend cap fixed at run start (059 part 2); 0 = forge.env's
+	// PILOT_SPEND_CAP_USD, as for runs from before it.
+	SpendCapUSD float64
+}
+
+// SpendCap is the value staged as the worker's PILOT_SPEND_CAP_USD.
+func (l Limits) SpendCap(cfgValue string) string {
+	if l.SpendCapUSD > 0 {
+		return strconv.FormatFloat(l.SpendCapUSD, 'f', 2, 64)
+	}
+	return cfgValue
 }
 
 // Or returns l with defaults filled in.
@@ -371,7 +383,7 @@ func RunAttempt(d Deps, run *evidence.Run, cfg *config.Config, imgs map[string]s
 		tmpl, vars := "worker-job.yaml.tmpl", map[string]string{
 			"NS": ns, "DEADLINE": fmt.Sprint(lim.DeadlineS), "CPU": lim.CPU, "MEMORY": lim.Memory,
 			"WORKER_IMAGE": imgs["worker"], "PILOT_MODEL": model,
-			"SPEND_CAP": cfg.Get("PILOT_SPEND_CAP_USD"), "TOKEN_CAP": cfg.Get("PILOT_TOKEN_CAP")}
+			"SPEND_CAP": lim.SpendCap(cfg.Get("PILOT_SPEND_CAP_USD")), "TOKEN_CAP": cfg.Get("PILOT_TOKEN_CAP")}
 		if d.Item != nil {
 			it := d.Item
 			tmpl, vars["TOOLS_IMAGE"], vars["INPUT_LIMIT"] = "worker-job-item.yaml.tmpl", imgs["tools"], it.InputLimit
