@@ -1,7 +1,16 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 2.1.1 → 2.1.2 (this revision)
+Version change: 2.1.2 → 2.1.3 (this revision)
+Bump rationale: PATCH — status transition: 059 specced → in-progress. Part 1 (per-item model
+  choice) is merged (#344): the Notes lines `Model:`, `Risk: high` and `Model recommended:`, the
+  gate's model line, `forge models --recommend`, and AU15's two new checks. Still open: part 1's
+  live check (tasks T027) and the remaining choices (budget, slices, reference, tests, security
+  level, change type).
+Specs affected: 059
+Open questions added/resolved: none
+
+Prior: Version change: 2.1.1 → 2.1.2
 Bump rationale: PATCH — clarification: run-choice lines (058, 059) are written under an entry's
   Notes, because a new field line makes `spec status` fatal (owner decision 2026-12-20, 059 plan).
 Specs affected: 058, 059
@@ -4611,7 +4620,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
       therefore written as an indented list under the entry's Notes (`  - Approval: release`);
       forge reads them from the raw entry text. 058's plan follows this when it is built.
 
-### 059 — Per-item run choices: targets set limits, items choose within them in planning  [status: specced]
+### 059 — Per-item run choices: targets set limits, items choose within them in planning  [status: in-progress]
 
 - **Description:** Most per-target settings fix choices that should differ from item to item: the
   model (and whether a free model may see the code), the budget, slicing, whether forge builds the
@@ -4848,4 +4857,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.1.2 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.1.3 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
