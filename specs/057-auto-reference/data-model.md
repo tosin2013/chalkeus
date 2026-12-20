@@ -52,7 +52,8 @@ diff --git ...
 |---|---|
 | `REFERENCE_EXISTS` | a current reference is already on the companion (use `--replace`) |
 | `REFERENCE_NONE_RECORDED` | the owner recorded `reference: none` |
-| `REFERENCE_NO_HIDDEN_TESTS` | no merged hidden tests and no open draft PR |
+| `REFERENCE_NO_HIDDEN_TESTS` | no merged hidden tests (tests only in an open draft PR count as none) |
+| `REFERENCE_HOST_UNSUPPORTED` | the target is on a Git host other than GitHub (refused before any build) |
 | `REFERENCE_MODEL_SAME` | no reference model distinct from the workers' first model |
 | `REFERENCE_BASE_FAILS` | the base's own tests fail (as a run's baseline) |
 | `REFERENCE_ISOLATION` | a pre-start isolation check failed; nothing ran |

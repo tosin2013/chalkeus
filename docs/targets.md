@@ -680,7 +680,10 @@ opens it on the companion for you to review (roadmap 057):
 **Automatically.** With `FORGE_REFERENCE_AUTO=on` (default off), each `author watch` pass with
 nothing to draft builds at most one needed reference: an item whose hidden tests are merged,
 with no reference or a stale forge-built one, and at least `FORGE_REFERENCE_MIN_TASKS` tasks (default 5; smaller items are skipped with the reason). It
-tries once per item, slice and spec version, whatever the result. Step mode never builds one.
+tries a build once per item, slice and spec version, whatever the result; refusals and skips,
+which record nothing, are checked again on the next pass. The watcher won't start with
+`FORGE_REFERENCE_AUTO=on` on a target whose Git host isn't GitHub, or without a usable reference
+model. Step mode never builds one.
 `doctor --target` shows the reference model, and `doctor --item` whether the item needs one.
 
 ### Watching a reference check

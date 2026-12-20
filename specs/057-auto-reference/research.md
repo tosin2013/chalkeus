@@ -39,8 +39,9 @@
 ## R4 — What "needs a reference" means
 
 - **Decision:** `author.ReferenceNeed(t, item, slice)` → `{Needed bool, Reason string}`. Needed
-  when: hidden tests exist (merged overlay folder on the companion, or an open author PR for the
-  item/slice), no reference file at `CompanionReferencePath`, no `reference: none`, and the item
+  when: hidden tests are merged (the overlay folder is on the companion's default branch; an open
+  author PR alone is refused, because the isolation checks P11 and R01 need the merged tests'
+  paths: PR review, 2026-12-17), no reference file at `CompanionReferencePath`, no `reference: none`, and the item
   or slice has at least `FORGE_REFERENCE_MIN_TASKS` tasks (default 5). A forge-built reference whose
   recorded spec hash differs from today's counts as missing (stale).
 - **Rationale:** FR-001, FR-011, edge case "spec changed". The task count comes from the slice's

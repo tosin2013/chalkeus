@@ -323,7 +323,10 @@ func authorWatchEnv(e author.Env, p *pipeline.P) (author.WatchEnv, error) {
 		Job: func(ctx context.Context, d *author.Draft, attempt int, prompt string) author.JobRecord {
 			return author.RunJob(ctx, je, d, attempt, prompt)
 		}}
-	if e.Target.ReferenceAuto == "on" { // 057 US4: the model rule is checked once, at start
+	if e.Target.ReferenceAuto == "on" { // 057 US4: the host and model rules are checked once, at start
+		if !e.Target.Host().IsGitHub() {
+			return author.WatchEnv{}, Exit(ExitError, "FORGE_REFERENCE_AUTO=on: %s: %s", author.CodeReferenceHost, author.RefDetail(author.CodeReferenceHost))
+		}
 		if code, why := p.Cfg.ReferenceModelProblem(e.Target); code != "" {
 			return author.WatchEnv{}, Exit(ExitError, "FORGE_REFERENCE_AUTO=on: %s: %s", code, why)
 		}
