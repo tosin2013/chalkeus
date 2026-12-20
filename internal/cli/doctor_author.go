@@ -6,6 +6,7 @@ import (
 
 	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/doctor"
+	"github.com/tosin2013/chalkeus/internal/readiness"
 )
 
 // doctorAuthorModel reports the test author's model (041 US1): which model drafts hidden tests,
@@ -30,5 +31,42 @@ func doctorAuthorModel(ctx context.Context, r *doctor.Report, cfg *config.Config
 		r.Add("cluster", "author model", doctor.Fail, fmt.Sprintf("the provider refused %s (%d): %s", am, probe.Status, probe.Message))
 	default:
 		r.Add("cluster", "author model", doctor.Warn, fmt.Sprintf("couldn't confirm %s: the provider answered %d to a one-token test request", am, probe.Status))
+	}
+}
+
+// doctorReferenceModel reports the model that builds references (057): never the workers' first
+// model, from the target's provider, and whether the watcher builds them on its own.
+func doctorReferenceModel(r *doctor.Report, cfg *config.Config, t config.Target) {
+	m := cfg.ReferenceModel(t)
+	if code, why := cfg.ReferenceModelProblem(t); code != "" {
+		st := doctor.Info // only `author reference` needs it
+		if t.ReferenceAuto == "on" {
+			st = doctor.Fail
+		}
+		r.Add("cluster", "reference model", st, fmt.Sprintf("%s: %s", code, why))
+		return
+	}
+	auto := "built by `author reference` only (FORGE_REFERENCE_AUTO=off)"
+	if t.ReferenceAuto == "on" {
+		auto = fmt.Sprintf("`author watch` builds them for items with at least %d tasks (FORGE_REFERENCE_AUTO=on)", t.ReferenceMinTasks)
+	}
+	r.Add("cluster", "reference model", doctor.Pass, fmt.Sprintf("%s builds reference changes; %s", m, auto))
+}
+
+// doctorReferenceNeed is the item's reference row (057), from readiness alone: whether hidden
+// tests are merged, and whether a proven reference or `reference: none` exists. `author
+// reference` gives the full answer (it also reads the companion's unproven reference and open PRs).
+func doctorReferenceNeed(r *doctor.Report, res readiness.Result, tasks, minTasks int) {
+	switch {
+	case res.ProofNone:
+		r.Add("item", "reference", doctor.Info, "the owner recorded `reference: none`; forge builds none")
+	case len(res.References) > 0:
+		r.Add("item", "reference", doctor.Pass, "a proven reference change exists")
+	case res.HiddenFiles == 0:
+		r.Add("item", "reference", doctor.Info, "no hidden tests merged yet; a reference can be built once they are (or their PR is open)")
+	case tasks > 0 && tasks < minTasks:
+		r.Add("item", "reference", doctor.Info, fmt.Sprintf("%d tasks, under FORGE_REFERENCE_MIN_TASKS=%d: write the reference by hand, or run `author reference`", tasks, minTasks))
+	default:
+		r.Add("item", "reference", doctor.Info, "hidden tests are merged and no proven reference exists: `./chalkeus forge author reference` can build one")
 	}
 }

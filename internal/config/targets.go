@@ -72,6 +72,12 @@ type Target struct {
 	AuthorIntervalS int    // seconds between the watcher's polls (024, default 120)
 	AuthorAttempts  int    // author Jobs per automatic draft (024, default 2, at most 3)
 	AuthorModel     string // 041: the test author's model ("" = the global setting, then the worker's)
+	// 057: the model that builds a reference change ("" = forge.env's, then the second model of
+	// Models); ReferenceMinTasks is the size from which an item needs one (default 5);
+	// ReferenceAuto on|off lets `author watch` start reference builds (off by default).
+	ReferenceModel    string
+	ReferenceMinTasks int
+	ReferenceAuto     string
 	// Models (052) are the models this target's workers may use, in order (FORGE_MODELS); the
 	// first is attempt 1's default. Empty: forge.env's FORGE_MODEL.
 	Models []string
@@ -315,7 +321,9 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 		SliceRuns: strings.TrimSpace(v["PILOT_SLICE_RUNS"]), FreeModels: strings.TrimSpace(v["PILOT_ALLOW_FREE_MODELS"]), RetryFeedback: strings.TrimSpace(v["PILOT_RETRY_FEEDBACK"]),
 		ProposeLabel: strings.TrimSpace(v["PILOT_PROPOSE_LABEL"]), StepIntervalS: 120,
 		AuthorModel: strings.TrimSpace(v["PILOT_AUTHOR_MODEL"]), HiddenTestCommand: strings.TrimSpace(v["PILOT_HIDDEN_TEST_COMMAND"]),
-		Models: splitList(v["PILOT_MODELS"], false), Private: strings.TrimSpace(v["PILOT_PRIVATE"])}
+		Models: splitList(v["PILOT_MODELS"], false), Private: strings.TrimSpace(v["PILOT_PRIVATE"]),
+		ReferenceModel: strings.TrimSpace(v["PILOT_REFERENCE_MODEL"]), ReferenceMinTasks: 5,
+		ReferenceAuto: strings.TrimSpace(v["PILOT_REFERENCE_AUTO"])}
 	kind, key, why := scmSyntax(v)
 	if key != "" {
 		return Target{}, invalid(key, why)
@@ -421,6 +429,19 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 	if t.Private == "" {
 		t.Private = "off"
 	}
+	if t.ReferenceAuto == "" {
+		t.ReferenceAuto = "off" // 057: automatic reference builds are a separate owner opt-in (research R8)
+	}
+	if t.ReferenceModel != "" && !ModelNameRE.MatchString(t.ReferenceModel) {
+		return Target{}, invalid("PILOT_REFERENCE_MODEL", fmt.Sprintf("%q is not <provider>/<model>", t.ReferenceModel))
+	}
+	if x := strings.TrimSpace(v["PILOT_REFERENCE_MIN_TASKS"]); x != "" {
+		n, err := strconv.Atoi(x)
+		if err != nil || n < 0 {
+			return Target{}, invalid("PILOT_REFERENCE_MIN_TASKS", "must be 0 or a positive integer")
+		}
+		t.ReferenceMinTasks = n
+	}
 	seen := map[string]bool{}
 	for _, m := range t.Models {
 		if !ModelNameRE.MatchString(m) {
@@ -431,7 +452,7 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 		}
 		seen[m] = true
 	}
-	for k, x := range map[string]string{"PILOT_PRIVATE": t.Private, "PILOT_GITHUB_ISSUES": t.GithubIssues, "PILOT_GITHUB_APPROVALS": t.GithubApprovals, "PILOT_AUTHOR_AUTO": t.AuthorAuto, "PILOT_SLICE_RUNS": t.SliceRuns, "PILOT_ALLOW_FREE_MODELS": t.FreeModels, "PILOT_RETRY_FEEDBACK": t.RetryFeedback} {
+	for k, x := range map[string]string{"PILOT_PRIVATE": t.Private, "PILOT_GITHUB_ISSUES": t.GithubIssues, "PILOT_GITHUB_APPROVALS": t.GithubApprovals, "PILOT_AUTHOR_AUTO": t.AuthorAuto, "PILOT_SLICE_RUNS": t.SliceRuns, "PILOT_ALLOW_FREE_MODELS": t.FreeModels, "PILOT_RETRY_FEEDBACK": t.RetryFeedback, "PILOT_REFERENCE_AUTO": t.ReferenceAuto} {
 		if x != "on" && x != "off" {
 			return Target{}, invalid(k, "must be on or off")
 		}

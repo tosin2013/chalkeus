@@ -136,3 +136,11 @@ func TestRealDetachedProcess(t *testing.T) {
 		t.Fatal("status trusts a reused pid")
 	}
 }
+
+// A test binary never starts itself as a detached watcher (it would rerun every test, and each
+// would start another).
+func TestEnsureRefusesUnderGoTest(t *testing.T) {
+	if _, started, err := Ensure(t.TempDir(), t.TempDir(), "20990101T000000Z", nil); err == nil || started {
+		t.Fatalf("started=%v err=%v", started, err)
+	}
+}

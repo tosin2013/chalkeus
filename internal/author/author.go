@@ -38,7 +38,8 @@ const (
 
 // failCodes are results (exit 1); every other code is a refusal (exit 10).
 var failCodes = map[string]bool{CodeDraftHiddenPasses: true, CodeDraftSuiteFails: true, CodeDraftGraderError: true,
-	CodeDraftFailsOnReference: true, CodeDraftPassesOnBase: true, CodeDraftFlaky: true}
+	CodeDraftFailsOnReference: true, CodeDraftPassesOnBase: true, CodeDraftFlaky: true,
+	CodeReferenceNotBuilt: true, CodeReferenceCapped: true} // 057: the build ran and failed
 
 // Error is a refusal or a failed result: one code the operator can act on (SC-005).
 type Error struct {

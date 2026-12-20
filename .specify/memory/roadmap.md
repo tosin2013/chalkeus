@@ -1,7 +1,12 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.57.0 → 1.58.0 (this revision)
+Version change: 1.58.0 → 1.58.1 (this revision)
+Bump rationale: PATCH — status transition: 057 planned → specced (specs/057-auto-reference).
+Specs affected: 057
+Open questions added/resolved: none
+
+Prior: Version change: 1.57.0 → 1.58.0
 Bump rationale: MINOR — a new planned spec, 057 (automatic reference change), owner decision.
 Changes this revision (owner decision 2026-12-17):
   - 057 added [planned; owner first put it on hold until 055 reports, then lifted the hold the same
@@ -4233,7 +4238,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   falls back to CI".
 
 
-### 057 — Automatic reference change: forge writes the reference when an item needs one  [status: planned]
+### 057 — Automatic reference change: forge writes the reference when an item needs one  [status: specced]
 
 - **Description:** 041 proves hidden tests against a reference change (a correct implementation of
   the item or slice), but the reference is written by the planner, a human or taken from a branch.
@@ -4261,6 +4266,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   it); retrying the reference Job automatically more than once; using a worker attempt as the
   reference after the fact (it is graded by the hidden tests: circular); references for items
   without hidden tests.
+- **Spec dir:** specs/057-auto-reference
 - **Depends on:** 041, 052
 - **Governed by:** C-12, C-14, C-16
 - **Notes:** **Not on hold (owner decision 2026-12-17):** first held until 055 reports, then the
@@ -4481,4 +4487,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 1.58.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-17
+**Version**: 1.58.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-17
