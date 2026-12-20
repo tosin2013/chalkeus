@@ -1,7 +1,16 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 1.58.1 → 2.0.0 (this revision)
+Version change: 2.0.0 → 2.0.1 (this revision)
+Bump rationale: PATCH — status transition: 058 planned → specced (specs/058-roadmap-release-loop),
+  and three of its open questions answered by the owner (1, 2, 4; clarifications).
+Specs affected: 058
+Open questions added/resolved: 058's questions 1 (threshold: a count, default 0), 2 (high risk:
+  one `/approve mode` per high-risk item, risk declared in planning) and 4 (chains wait for the
+  approved batched status change) resolved; the spec answers 3, 5-12 and 14 with defaults for the
+  owner's review.
+
+Prior: Version change: 1.58.1 → 2.0.0
 Bump rationale: MAJOR — C-12 is redefined: the merge of a planning change to the default branch
   is an item's release, and a scheduled loop may pick up released, ready items without a
   per-item human release (owner decision 2026-12-20). A new planned spec, 058.
@@ -4322,7 +4331,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   failed attempts were found only after two). Cost: about one worker attempt per item that needs
   one.
 
-### 058 — Roadmap-release loop: the planning merge releases items, and a scheduled loop builds them  [status: planned]
+### 058 — Roadmap-release loop: the planning merge releases items, and a scheduled loop builds them  [status: specced]
 
 - **Description:** Today each item is released one at a time (step mode's `chalkeus:proposed`
   label, added by an approver; lines 2349-2350) and waits for a mode approval, and its status
@@ -4405,6 +4414,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   - cluster mode itself (011) and signed webhooks (010);
   - building 009's period budget or 044's onboarding audit;
   - changing hidden tests, grading or the ready gate.
+- **Spec dir:** specs/058-roadmap-release-loop
 - **Depends on:** 021, 004
 - **Governed by:** C-01, C-02, C-03, C-04, C-11, C-12, C-14
 - **Addresses:** docs/prd.md §4 step 4 (Route), F6, F7
@@ -4470,12 +4480,16 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   (k) with the loop off, behaviour is as today: an item starts only after its per-item release;
   (l) every loop-started run passes the audit, and no worker or publisher gains a credential.
   **Open questions (058):**
-  1. **Threshold:** the default for open issues outside the roadmap, and whether it is a count
+  1. ~~**Threshold:** the default for open issues outside the roadmap, and whether it is a count
      or a share. Should 0 be the default, as 044's hard stop requires zero unknown findings at
      onboarding? Are pull requests and Chalkeus's own issues (mirror issues, `chalkeus-finding`)
-     left out of the count?
-  2. **High risk:** keep `/approve mode` for high-risk items, or let the planning merge cover
-     them? Medium risk too? The risk route in PRD step 4 has no forge command yet.
+     left out of the count?~~ Decided 2026-12-20 (owner, 058 spec FR-012): a count, default 0,
+     raisable per target; pull requests and Chalkeus's own issues are not counted.
+  2. ~~**High risk:** keep `/approve mode` for high-risk items, or let the planning merge cover
+     them? Medium risk too? The risk route in PRD step 4 has no forge command yet.~~ Decided
+     2026-12-20 (owner, 058 spec FR-006–006b): a high-risk item keeps one `/approve mode`, posted
+     as soon as it is released while the loop goes on with independent items; medium is treated
+     as low; risk is declared in planning with a `Risk: high` line, never rated by forge.
   3. **What counts as "blocked":** which reasons pause the whole loop (unlinked issues, budget,
      `doctor`, unreadable issues) and which only skip one item (not ready, hidden tests
      unproven, retries used up, sent back to planning)?
@@ -4484,7 +4498,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
      supports it, which unblocks the next (lines 1336-1337). With batched status changes, does a
      chain wait for the owner to merge the batch, or may a dependent item start once the
      dependency's PR merge passed reconcile, with the status recorded later? The second would
-     need its own decision.
+     need its own decision. Decided 2026-12-20 (owner, 058 spec FR-010): a chain waits for the
+     approved batched status change (C-12 as written); the second option stays out of scope.
   5. **Batched status PR:** a separate PR, or status lines carried in the owner's next planning
      PR? And how does `/approve acceptance` fit for items whose spec lists acceptance checks?
   6. **Run-window config:** setting names, format and time zone; default (off, or always on);
@@ -4713,4 +4728,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.0.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
