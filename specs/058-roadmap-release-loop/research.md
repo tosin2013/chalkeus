@@ -246,6 +246,29 @@ CLARIFICATION; one item needs an owner decision before implementation (R0).
   reviews (rejected: it gates the merge, which a human does anyway, and Copilot doesn't count
   toward it).
 
+## R13a — GitHub Copilot code review: how the request is made (owner, 2026-12-20)
+
+- **Problem:** forge's draft PRs are authored by the publisher identity, which has no Copilot plan.
+  GitHub's docs say a repository ruleset with "Automatically request Copilot code review" makes
+  Copilot review every PR whatever the author's license; a licensed author pays from their own
+  premium requests, and for an unlicensed author the docs describe billing to an organization or
+  enterprise as paid overage. Behaviour for a bot-authored PR on a **personal** repository (the
+  owner's targets) isn't stated.
+- **Decision:** (A) the owner adds the ruleset on a target; forge only reads Copilot's review
+  (`bot:<copilot login>:no-open-findings`) and never requests it — no new credential or writer.
+  Verified once live before the docs recommend it: one throwaway draft PR from the publisher on a
+  target with the ruleset; record whether Copilot reviewed, its exact reviewer login, and the
+  billing it showed. (C) whatever A shows, Copilot never decides alone for a high-risk item:
+  it only comments, so `REVIEW_TOO_WEAK` requires an `approve` reviewer or `chalkeus` beside it.
+  (B, only if A doesn't run on personal repositories) an explicit per-target opt-in,
+  `FORGE_REVIEW_COPILOT_AS_OPERATOR=on`, lets the loop request Copilot's review with the
+  operator's own token, so the owner's plan pays; every such request is recorded on the run
+  (`review.requested_by: operator`), and it is the only GitHub write the loop makes as the operator.
+- **Rationale:** A keeps constitution IV intact (only the publisher writes); B is a fallback, not a
+  default, because it makes the loop act as the human.
+- **Sources:** docs.github.com, "Configuring automatic code review by GitHub Copilot" and "Copilot
+  code review" (concepts); GitHub changelog 2026-08-07 (Code Quality no longer adds the ruleset).
+
 ## R15 — The Chalkeus reviewer (reuses 044's review skill)
 
 - **Decision:** `chalkeus` in `FORGE_REVIEWERS` runs 044's Chalkeus review skill on the item's draft
