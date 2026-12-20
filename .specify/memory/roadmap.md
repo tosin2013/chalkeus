@@ -1,7 +1,26 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 2.0.0 → 2.0.1 (this revision)
+Version change: 2.0.1 → 2.1.0 (this revision)
+Bump rationale: MINOR — a new planned spec (059) and material scope changes to 058, 045 and 044
+  (owner decisions 2026-12-20, after the 058 plan and the documcp 007 US3 run).
+Changes this revision (owner, 2026-12-20, Tosin Akinosho):
+  - 058 amended: per-item `Approval: release | per-run` line chosen in planning, with an advisory
+    `Approval recommended:` line; a high-risk item may go by release only when a human marks that
+    item, and then needs a code review (reviewers user/team/bot/chalkeus, pass rules approve or
+    no-open-findings; comment-only bots alone are too weak for it); review-pending label; review
+    findings get a recommended route each (rework, replan, follow-up, dismiss) that the human
+    answers, or an item pre-decides `On findings: rework` in planning; switching is per item, not
+    by settings. Constitution 2.0.0 (principle V) allows this. Live Copilot result recorded.
+  - 045 amended: a rework instruction may come from a listed reviewer's findings.
+  - 044: its Chalkeus review skill is shared with 058's draft-PR reviews.
+  - 059 added [planned]: per-item run choices (target settings become limits; items choose within
+    them in planning; model choice first).
+Specs affected: 058 (scope), 045 (scope), 044 (note), 059 (new)
+Open questions added/resolved: 058 open question 9 partly answered (a draft PR waiting on review
+  findings waits for the human's route; other items go on). 059 open questions 1-3 added.
+
+Prior: Version change: 2.0.0 → 2.0.1
 Bump rationale: PATCH — status transition: 058 planned → specced (specs/058-roadmap-release-loop),
   and three of its open questions answered by the owner (1, 2, 4; clarifications).
 Specs affected: 058
@@ -3631,6 +3650,12 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   fixed by documcp's 004) and deploy (cause not checked).
 
 
+  - **Shared review skill (2026-12-20, owner, with 058):** the Chalkeus review skill above also
+    reviews an item's draft PR in 058 (reviewer kind `chalkeus`): same isolation (no companion,
+    hidden tests, references or proofs), a model other than the build's, its own spend cap, findings
+    in this item's finding format with a severity. Whichever of 044 and 058 is built first builds the
+    skill, as one package both call.
+
 ### 045 — Rework from review: one approved, isolated attempt that answers the owner's review of a draft PR  [status: planned]
 
 - **Description:** Let the owner answer a review of a published draft PR with one more governed
@@ -3732,6 +3757,14 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   outcome metric: how often the first pass was not enough) and 047 (repeated rework reasons are
   lessons). Does not depend on any of them.
 
+
+  - **Amendment 2026-12-20 (owner, with 058):** a rework instruction may also come from a review's
+    findings, not only from the owner's written `/rework` text: the findings of a listed reviewer
+    (058's reviewer list) on the graded head, each as `path:line` and its text, become the labelled
+    instruction section; nothing else from the PR or its threads reaches the worker. The owner starts
+    it by answering a finding with `/rework N` (or `/findings accept`), or planning pre-decided
+    `On findings: rework` for the item (058). Grading, the single fast-forward commit and the
+    `TREE_MISMATCH` rule are unchanged.
 
 ### 046 — Outcome report: cost per verified item, attempts to first pass, time to verified  [status: planned]
 
@@ -4523,6 +4556,73 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   14. **009 before more than one item:** must 009's period budget land before the loop runs
       more than one item? Still open (owner, 2026-12-20: "we can determine").
 
+
+  - **Amendment 2026-12-20 (owner, after the 058 plan; constitution 2.0.0):**
+    - **Approval per item, not by settings:** each released item's entry carries
+      `- **Approval:** release | per-run` (missing means per-run). Planning may add
+      `- **Approval recommended:** release | per-run — <reasons>` from checkable facts (readiness,
+      hidden tests proven, risk, task count, open dependencies); it is advice and never counts as
+      approval; the run records whether the merged line matched. `FORGE_LOOP=on` is set once per
+      target; day-to-day switching is the line, and pause/resume for the whole loop. Switching is
+      safe for work in progress (a started run finishes under its recorded approval).
+    - **High risk by release needs a code review:** a high-risk item is per-run unless a human marks
+      that item `release`; it then needs a review on the graded head before its status change.
+      Reviewers are named per target as `user:`, `team:`, `bot:` (a review app) or `chalkeus` (044's
+      review skill, run isolated on the draft PR), each with a pass rule: `approve` or
+      `no-open-findings`. A high-risk item needs an `approve` reviewer or `chalkeus`; comment-only
+      bots alone are refused (`REVIEW_TOO_WEAK`). Any item may ask for a review with
+      `- **Review:** required`. The draft PR is labelled review-pending so nobody merges it by
+      accident; merging stays the human's.
+    - **Review findings, decided per finding:** forge recommends a route for each open finding with
+      its reason (rework: in the item's paths and not against the spec; replan: the spec caused it;
+      follow-up: outside the item or pre-existing; dismiss: recorded with who and why). The human
+      answers per finding or accepts all (`/findings accept`, `/rework N`, `/replan N`, or the
+      terminal). For walking away, planning may set `- **On findings:** rework`: the loop then
+      reworks (045) within a small limit and the item's caps, and the reviewer reviews again; a
+      high-risk item gets this only when a human marked that item. Agents never edit specs; follow-up
+      issues are filed only after the human approves each.
+    - **Live result (documcp PR #263, 007 US3, 2026-12-20):** with a repository ruleset
+      "Automatically request Copilot code review" (draft PRs included), Copilot did not review the
+      publisher's draft PR; it was requested at the moment the owner marked the PR ready for review,
+      its work was attributed to the owner, and it posted a `COMMENTED` review as
+      `copilot-pull-request-reviewer[bot]` about 4 minutes later: "Changes recommended", one
+      high-severity thread (`memory_import_advanced` registered with `pathArgs: []`, so the allowed-
+      roots check skips its `inputPath`). The gap predates US3 (the spec kept memory tools as
+      before); the owner merged as is and tracks it separately. So Copilot fits `no-open-findings`,
+      starts only on "ready for review", and runs on the human's plan; 058's research R13a records
+      options A (ruleset), B (request as the operator, opt-in) and C (never alone for high risk).
+
+### 059 — Per-item run choices: targets set limits, items choose within them in planning  [status: planned]
+
+- **Description:** Most per-target settings fix choices that should differ from item to item: the
+  model (and whether a free model may see the code), the budget, slicing, whether forge builds the
+  reference or drafts the hidden tests, the security level, the change type. The owner found the
+  same pattern twice on 2026-12-20 (the approval line and the review-findings route in 058): a
+  fixed setting is too rigid; a choice per item, recommended in planning and decided by the human's
+  merge, is not.
+- **Outcome:** a target's profile holds facts and limits (repository, commands, toolchain,
+  registries, approvers, private flag, the allowed model list, whether free models are allowed at
+  all, maximum spend and deadline, the minimum security level). Each item's roadmap entry may
+  carry choices within those limits: `- **Model:**`, `- **Budget:**`, `- **Slices:**`,
+  `- **Reference:** auto | manual`, `- **Tests:** auto | manual`, `- **Security level:**`
+  (raise only), `- **Change type:**`. Planning (the plan and tasks skills) writes a recommended
+  value with its reason for each; forge reads only the merged lines, refuses a choice outside the
+  target's limits with a code, and records each choice and whether it matched the recommendation in
+  the run's evidence and the mode question. Without a line, today's target default applies.
+- **Scope (in):** the entry fields and their validation against the target's limits; the planning
+  recommendations; forge reading them in readiness and the run mode; evidence and audit; docs.
+  **Model choice first:** the documcp 007 US3 run (2026-12-20) used a free model that may train on
+  requests for a security-relevant refactor because the target allows free models for every item.
+- **Scope (out):** per-item repository facts (commands, toolchain, registries, approvers stay per
+  target); lowering a security level below the target's; free models on a private target (always
+  refused, unchanged); agents writing the lines themselves (they only recommend).
+- **Depends on:** none
+- **Notes:** Added 2026-12-20 (owner). 058 reads these lines once it is built; 030 budgets stay the default. Open questions: (1) do limits live in the target profile
+  only, or may the roadmap's constitution section set project-wide limits too? (2) the exact budget
+  fields (spend, tokens, deadline, retries, worker size) and how they combine with 030's catalog
+  sizing; (3) whether a per-item model choice also covers the reference build (057) and the
+  Chalkeus reviewer (044, 058), which must use a model other than the build's.
+
 ## Open Questions
 
 - Q1 — Final project name and repo location (new repo vs. inside the spec-status
@@ -4728,4 +4828,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.0.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.1.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20

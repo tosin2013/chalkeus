@@ -264,6 +264,22 @@ CLARIFICATION; one item needs an owner decision before implementation (R0).
   `FORGE_REVIEW_COPILOT_AS_OPERATOR=on`, lets the loop request Copilot's review with the
   operator's own token, so the owner's plan pays; every such request is recorded on the run
   (`review.requested_by: operator`), and it is the only GitHub write the loop makes as the operator.
+- **Live result (2026-12-20, documcp PR #263, run 20261220T175839Z, 007 US3):** ruleset
+  30058584 on the default branch, draft PRs included, push reviews off, no bypass actors.
+  - The publisher opened the draft PR at 18:21:40Z; no review was requested in 6.5 minutes, even
+    though `rules/branches/main` listed the `copilot_code_review` rule.
+  - The owner marked it ready for review at 18:29:32Z; `review_requested Copilot` fired at the same
+    second, and `copilot_work_started` (18:30:02Z) was attributed to the owner.
+  - Copilot posted at 18:33:10Z as `copilot-pull-request-reviewer[bot]` (type Bot), state
+    `COMMENTED`, summary "Changes recommended", one high-severity inline thread (a pre-existing
+    allowed-roots gap the item's spec kept as before). It requested no changes and approved nothing.
+  - **So:** A works on a personal repository, but only on "ready for review", and the run is
+    attributed to (and presumably billed on the plan of) whoever marked it ready. Copilot fits
+    `bot:copilot-pull-request-reviewer[bot]:no-open-findings` and never `approve` (C holds).
+    For walking away, the loop needs B, or the owner marks the PR ready. Whether the publisher
+    marking it ready starts a review (and on whose plan) is untested; the plan's tasks test it
+    before the docs recommend it, and B stays the fallback. Open threads count as open findings
+    until resolved; their route is chosen per finding (roadmap 2.1.0, 058 amendment).
 - **Rationale:** A keeps constitution IV intact (only the publisher writes); B is a fallback, not a
   default, because it makes the loop act as the human.
 - **Sources:** docs.github.com, "Configuring automatic code review by GitHub Copilot" and "Copilot
