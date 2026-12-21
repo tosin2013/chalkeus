@@ -706,24 +706,17 @@ func (p *P) workerItem(run *evidence.Run) *worker.Item {
 	}
 	return &worker.Item{Candidate: IsCandidate(run), FreeModels: p.freeModels(run), FixedPaths: fixed, Slice: sliceID, SlicePhases: phases, EarlierPhases: earlierPhases, TestPaths: p.Target.TestPaths, TestsMayChange: mayChange, SnapshotBundle: filepath.Join(p.itemDir(run), "snapshot.bundle"), SnapshotCommit: commit,
 		SpecDir: specDir, AllowedPaths: allowed, Toolchain: p.Target.Toolchain, TestCommand: p.Target.TestCommand,
-		CommandTimeout: p.commandTimeout(), InputLimit: p.inputLimit(),
+		CommandTimeout: p.commandTimeout(run), InputLimit: p.inputLimit(),
 		ProxyNS: proxyNS, ProxyURL: "http://proxy." + proxyNS + ".svc.cluster.local:8888",
 		ToolchainImage: image, ToolchainSpec: toolchainSpec(run), SetupScript: p.setupScript(run), HomeLimit: home}
 }
 
-// itemGrading is the run's grading setup (catalog defaults, raised by the profile).
+// itemGrading is the run's grading setup: the grader's part of the run's budget (030), which the
+// prefetch shares (FR-004).
 func (p *P) itemGrading(run *evidence.Run) grader.ItemGrading {
 	item, _ := run.State["item"].(string)
-	cpu, mem, deadline := "1", "1Gi", 600
-	if g := p.catalogEntry().Grader; g != nil {
-		cpu, mem, deadline = g.CPU, g.Memory, g.DeadlineS
-	}
-	if p.Target.GraderMemory != "" {
-		mem = p.Target.GraderMemory
-	}
-	if p.Target.GraderDeadlineS > 0 {
-		deadline = p.Target.GraderDeadlineS
-	}
+	g := p.graderRole(run)
+	cpu, mem, deadline := g.CPU, g.Memory, g.DeadlineS
 	ov, _ := os.ReadFile(filepath.Join(p.itemDir(run), "overlay.tar"))
 	var earlier [][]byte
 	for i := 0; ; i++ { // 026: earlier slices' overlays, written by prepareItem
@@ -748,11 +741,19 @@ func (p *P) itemGrading(run *evidence.Run) grader.ItemGrading {
 		PrefetchProxyNS: cluster.PrefetchProxyNS(p.Target.Name), Candidate: IsCandidate(run)}
 }
 
-func (p *P) commandTimeout() int {
-	if g := p.catalogEntry().Grader; g != nil && g.CommandTimeoutS > 0 {
-		return g.CommandTimeoutS
+// graderRole is the grader's budget for the run (030 Phase 3): the one stored in run.json, or for a
+// run recorded before Phase 3 (no grader role in its budget) the catalog's raised by the profile.
+func (p *P) graderRole(run *evidence.Run) images.Role {
+	if b := p.runBudget(run); b.HasGrader() {
+		return b.Grader
 	}
-	return 300
+	return images.Resolve(p.catalogEntry(), p.Target.Toolchain, p.Target).Grader
+}
+
+// commandTimeout is each test command's timeout in the grader, as the run's budget fixes it; the
+// worker's prompt states the same value.
+func (p *P) commandTimeout(run *evidence.Run) int {
+	return p.graderRole(run).CommandTimeoutS
 }
 
 // inputLimit sizes the staged-input emptyDir: twice the snapshot limit, for the change too.

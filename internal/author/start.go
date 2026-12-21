@@ -34,6 +34,9 @@ type Env struct {
 	// nil skips it (tests, and callers that don't check drafts).
 	Reference     Reference
 	LoadReference func(t config.Target, item, slice string) (ReferenceFile, error)
+	// Budget is the target's resolved budget (030 T022), recorded in draft.json when a check
+	// starts; nil records nothing (tests).
+	Budget any
 }
 
 func branchPrefix(item string) string { return "author/" + item + "-" }

@@ -24,6 +24,9 @@ func Check(ctx context.Context, e Env, item string, baseline Baseline) (*Draft, 
 	if err != nil {
 		return nil, err
 	}
+	if e.Budget != nil { // 030 T022: resolved at check start
+		d.Budget = e.Budget
+	}
 	draftDir := filepath.Join(d.Workspace, "draft")
 	files, hash, err := DraftFiles(draftDir)
 	if err != nil {

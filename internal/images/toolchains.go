@@ -46,6 +46,12 @@ type Toolchain struct {
 		DeadlineS       int    `json:"deadline_s"`
 		CommandTimeoutS int    `json:"command_timeout_s"`
 	} `json:"grader"`
+	// Author is the test author Job's limits and deadline (030 T001); omitted = DefaultAuthor.
+	Author *struct {
+		CPU       string `json:"cpu,omitempty"`
+		Memory    string `json:"memory,omitempty"`
+		DeadlineS int    `json:"deadline_s,omitempty"`
+	} `json:"author,omitempty"`
 	Cache *struct {
 		Size string `json:"size"`
 	} `json:"cache"`
@@ -56,8 +62,9 @@ type Toolchain struct {
 // operatorDefaults are the resources an operator-supplied toolchain gets; the profile may raise
 // them, as for catalog toolchains.
 const operatorDefaults = `{"image_key": null, "proxy": "env",
- "worker": {"home": "1Gi", "tmp": "512Mi", "env": {}},
+ "worker": {"home": "1Gi", "tmp": "512Mi", "env": {}, "cpu": "2", "memory": "2Gi", "deadline_s": 1200},
  "grader": {"cpu": "2", "memory": "2Gi", "deadline_s": 900, "command_timeout_s": 600},
+ "author": {"cpu": "2", "memory": "2Gi", "deadline_s": 1200},
  "cache": {"size": "2Gi"}}`
 
 // For returns the toolchain a target uses: its own image's defaults, or the catalog entry.
@@ -153,13 +160,22 @@ func CheckTarget(c Catalog, lock map[string]string, t config.Target) error {
 	low := func(key, why string) error {
 		return &config.Error{Code: 2, Msg: fmt.Sprintf("TARGET_INVALID: targets/%s.env: %s %s", t.Name, names.Display(key), why)}
 	}
-	if tc.Grader != nil {
-		if t.GraderMemory != "" && quantityMi(t.GraderMemory) < quantityMi(tc.Grader.Memory) {
-			return low("PILOT_GRADER_MEMORY", "may only raise the toolchain default "+tc.Grader.Memory)
-		}
-		if t.GraderDeadlineS != 0 && t.GraderDeadlineS < tc.Grader.DeadlineS {
-			return low("PILOT_GRADER_DEADLINE_S", "may only raise the toolchain default "+strconv.Itoa(tc.Grader.DeadlineS))
-		}
+	gd := GraderDefaults(tc)
+	if t.GraderCPU != "" && cpuMilli(t.GraderCPU) < cpuMilli(gd.CPU) {
+		return low("PILOT_GRADER_CPU", "may only raise the toolchain default "+gd.CPU)
+	}
+	if t.GraderMemory != "" && quantityMi(t.GraderMemory) < quantityMi(gd.Memory) {
+		return low("PILOT_GRADER_MEMORY", "may only raise the toolchain default "+gd.Memory)
+	}
+	if t.GraderDeadlineS != 0 && t.GraderDeadlineS < gd.DeadlineS {
+		return low("PILOT_GRADER_DEADLINE_S", "may only raise the toolchain default "+strconv.Itoa(gd.DeadlineS))
+	}
+	if t.CommandTimeoutS != 0 && t.CommandTimeoutS < gd.CommandTimeoutS {
+		return low("PILOT_COMMAND_TIMEOUT_S", "may only raise the toolchain default "+strconv.Itoa(gd.CommandTimeoutS))
+	}
+	// contracts/profile-keys.md: each test command must fit in the grader's job.
+	if ct, dl := max(t.CommandTimeoutS, gd.CommandTimeoutS), max(t.GraderDeadlineS, gd.DeadlineS); ct > dl {
+		return low("PILOT_COMMAND_TIMEOUT_S", fmt.Sprintf("(%d s) exceeds the grader deadline (%d s)", ct, dl))
 	}
 	wd := WorkerDefaults(tc)
 	if t.WorkerCPU != "" && cpuMilli(t.WorkerCPU) < cpuMilli(wd.CPU) {
@@ -175,8 +191,19 @@ func CheckTarget(c Catalog, lock map[string]string, t config.Target) error {
 	if def := max(t.WorkerDeadlineS, wd.DeadlineS); t.MaxWorkerDeadlineS != 0 && t.MaxWorkerDeadlineS < def {
 		return low("PILOT_MAX_WORKER_DEADLINE_S", "may not be below the worker deadline "+strconv.Itoa(def))
 	}
-	if t.AuthorDeadlineS != 0 && t.AuthorDeadlineS < AuthorDeadlineS {
-		return low("PILOT_AUTHOR_DEADLINE_S", "may only raise the default "+strconv.Itoa(AuthorDeadlineS))
+	// contracts/profile-keys.md: the soft-deadline margin (120 s) plus a minute of work.
+	if t.WorkerDeadlineS != 0 && t.WorkerDeadlineS <= SoftMarginS+60 {
+		return low("PILOT_WORKER_DEADLINE_S", fmt.Sprintf("must be more than %d s (the soft-deadline margin plus 60 s)", SoftMarginS+60))
+	}
+	ad := AuthorDefaults(tc)
+	if t.AuthorCPU != "" && cpuMilli(t.AuthorCPU) < cpuMilli(ad.CPU) {
+		return low("PILOT_AUTHOR_CPU", "may only raise the toolchain default "+ad.CPU)
+	}
+	if t.AuthorMemory != "" && quantityMi(t.AuthorMemory) < quantityMi(ad.Memory) {
+		return low("PILOT_AUTHOR_MEMORY", "may only raise the toolchain default "+ad.Memory)
+	}
+	if t.AuthorDeadlineS != 0 && t.AuthorDeadlineS < ad.DeadlineS {
+		return low("PILOT_AUTHOR_DEADLINE_S", "may only raise the default "+strconv.Itoa(ad.DeadlineS))
 	}
 	if tc.Cache != nil && t.CacheSize != "" && quantityMi(t.CacheSize) < quantityMi(tc.Cache.Size) {
 		return low("PILOT_CACHE_SIZE", "may only raise the toolchain default "+tc.Cache.Size)
@@ -200,11 +227,3 @@ func quantityMi(q string) int {
 // AuthorDeadlineS is the test author Job's default active deadline in seconds (the worker's
 // default); a target may raise it with FORGE_AUTHOR_DEADLINE_S (030 T021).
 const AuthorDeadlineS = 1200
-
-// AuthorDeadline is a target's author Job deadline: the default, raised by its profile.
-func AuthorDeadline(t config.Target) int {
-	if t.AuthorDeadlineS > AuthorDeadlineS {
-		return t.AuthorDeadlineS
-	}
-	return AuthorDeadlineS
-}

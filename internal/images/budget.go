@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/tosin2013/chalkeus/internal/config"
+	"github.com/tosin2013/chalkeus/internal/paths"
 )
 
 // 030 (specs/030-resource-budgets, data-model.md): a run's resource budget per pod role, from the
@@ -18,6 +19,13 @@ const SoftMarginS = 120
 
 // DefaultWorker is the worker's budget when the catalog doesn't set one (today's fixed values).
 var DefaultWorker = Role{CPU: "2", Memory: "2Gi", DeadlineS: 1200}
+
+// DefaultGrader is the grader's budget for a toolchain without a grader block (today's fallback).
+var DefaultGrader = Role{CPU: "1", Memory: "1Gi", DeadlineS: 600, CommandTimeoutS: 300}
+
+// DefaultAuthor is the test author Job's budget when the catalog doesn't set one (the limits of
+// pilot/manifests/author-job.yaml.tmpl before 030 and the author's deadline, AuthorDeadlineS).
+var DefaultAuthor = Role{CPU: "2", Memory: "2Gi", DeadlineS: AuthorDeadlineS}
 
 // Role is one pod role's limits and time.
 type Role struct {
@@ -39,9 +47,15 @@ func (r Role) SoftDeadlineS() int {
 
 // Budget is a run's resolved budget.
 type Budget struct {
-	Worker Role     `json:"worker"`
-	Raised []string `json:"raised"`
-	Source string   `json:"source"`
+	Worker Role `json:"worker"`
+	// Grader, Prefetch and Author (030 Phase 3). The prefetch always equals the grader's CPU,
+	// memory and job deadline (FR-004). Zero in runs recorded before Phase 3: callers fall back to
+	// the catalog (HasGrader).
+	Grader   Role     `json:"grader"`
+	Prefetch Role     `json:"prefetch"`
+	Author   Role     `json:"author"`
+	Raised   []string `json:"raised"`
+	Source   string   `json:"source"`
 	// 059 part 2: the per-attempt spend cap fixed at run start, where each value came from
 	// ("item" | "default") and the maximums in force ("target" when the profile declares one,
 	// otherwise "default": the default is the maximum). Absent in runs from before 059 part 2.
@@ -141,6 +155,38 @@ func WorkerDefaults(tc Toolchain) Role {
 	return r
 }
 
+// HasGrader reports whether the budget holds the grader's role (runs from 030 Phase 3 on).
+func (b Budget) HasGrader() bool { return b.Grader.CPU != "" }
+
+// GraderDefaults is the grader's catalog budget for a toolchain.
+func GraderDefaults(tc Toolchain) Role {
+	r := DefaultGrader
+	if g := tc.Grader; g != nil {
+		r = Role{CPU: g.CPU, Memory: g.Memory, DeadlineS: g.DeadlineS, CommandTimeoutS: g.CommandTimeoutS}
+		if r.CommandTimeoutS <= 0 {
+			r.CommandTimeoutS = DefaultGrader.CommandTimeoutS
+		}
+	}
+	return r
+}
+
+// AuthorDefaults is the test author Job's catalog budget for a toolchain.
+func AuthorDefaults(tc Toolchain) Role {
+	r := DefaultAuthor
+	if a := tc.Author; a != nil {
+		if a.CPU != "" {
+			r.CPU = a.CPU
+		}
+		if a.Memory != "" {
+			r.Memory = a.Memory
+		}
+		if a.DeadlineS > 0 {
+			r.DeadlineS = a.DeadlineS
+		}
+	}
+	return r
+}
+
 // Resolve returns a target's budget: the catalog's, raised by the profile. CheckTarget has
 // already refused values below the floors.
 func Resolve(tc Toolchain, toolchain string, t config.Target) Budget {
@@ -163,7 +209,50 @@ func Resolve(tc Toolchain, toolchain string, t config.Target) Budget {
 	}
 	w.SoftMarginS = SoftMarginS
 	b.Worker = w
+
+	g := GraderDefaults(tc)
+	if t.GraderCPU != "" && t.GraderCPU != g.CPU {
+		g.CPU = t.GraderCPU
+		b.Raised = append(b.Raised, "FORGE_GRADER_CPU")
+	}
+	if t.GraderMemory != "" && t.GraderMemory != g.Memory {
+		g.Memory = t.GraderMemory
+		b.Raised = append(b.Raised, "FORGE_GRADER_MEMORY")
+	}
+	if t.GraderDeadlineS > 0 && t.GraderDeadlineS != g.DeadlineS {
+		g.DeadlineS = t.GraderDeadlineS
+		b.Raised = append(b.Raised, "FORGE_GRADER_DEADLINE_S")
+	}
+	if t.CommandTimeoutS > 0 && t.CommandTimeoutS != g.CommandTimeoutS {
+		g.CommandTimeoutS = t.CommandTimeoutS
+		b.Raised = append(b.Raised, "FORGE_COMMAND_TIMEOUT_S")
+	}
+	b.Grader = g
+	b.Prefetch = Role{CPU: g.CPU, Memory: g.Memory, DeadlineS: g.DeadlineS}
+
+	a := AuthorDefaults(tc)
+	if t.AuthorCPU != "" && t.AuthorCPU != a.CPU {
+		a.CPU = t.AuthorCPU
+		b.Raised = append(b.Raised, "FORGE_AUTHOR_CPU")
+	}
+	if t.AuthorMemory != "" && t.AuthorMemory != a.Memory {
+		a.Memory = t.AuthorMemory
+		b.Raised = append(b.Raised, "FORGE_AUTHOR_MEMORY")
+	}
+	if t.AuthorDeadlineS > 0 && t.AuthorDeadlineS != a.DeadlineS {
+		a.DeadlineS = t.AuthorDeadlineS
+		b.Raised = append(b.Raised, "FORGE_AUTHOR_DEADLINE_S")
+	}
+	b.Author = a
 	return b
+}
+
+// TargetBudget is a target's budget outside a run (the test author's Job and draft checks, `forge
+// targets`): the catalog's raised by the profile. An unreadable catalog gives the defaults.
+func TargetBudget(l paths.Layout, t config.Target) Budget {
+	cat, _ := LoadCatalog(l)
+	tc, _ := cat.For(t)
+	return Resolve(tc, t.Toolchain, t)
 }
 
 // Fixture is the budget of a fixture run (no target profile): the defaults.

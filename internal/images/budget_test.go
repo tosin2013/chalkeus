@@ -63,14 +63,6 @@ func TestCPUMilli(t *testing.T) {
 }
 
 // 030 T021: a target may raise the test author's deadline, never lower it.
-func TestAuthorDeadline(t *testing.T) {
-	if got := AuthorDeadline(config.Target{}); got != 1200 {
-		t.Fatalf("default %d", got)
-	}
-	if got := AuthorDeadline(config.Target{AuthorDeadlineS: 2400}); got != 2400 {
-		t.Fatalf("raised %d", got)
-	}
-}
 
 // 059 part 2 (T006): a deadline maximum below the worker deadline is a profile error.
 func TestCheckTargetDeadlineMaximum(t *testing.T) {
@@ -139,5 +131,74 @@ func TestApplyItem(t *testing.T) {
 	// A spend maximum below forge.env's default is the profile's error, not the item's.
 	if _, code, detail := ApplyItem(base, 0, 0, config.Target{MaxSpendCapUSD: 0.5}, 1); code != "TARGET_INVALID" || !strings.Contains(detail, "FORGE_MAX_SPEND_CAP_USD") {
 		t.Fatalf("max below default: %s %s", code, detail)
+	}
+}
+
+// 030 T004 (Phase 3): the grader, prefetch and author roles, raised by the profile; the prefetch
+// mirrors the grader (FR-004).
+func TestResolveGraderAndAuthorBudget(t *testing.T) {
+	tc := catalog(t)["node24"]
+	b := Resolve(tc, "node24", config.Target{Toolchain: "node24"})
+	if b.Grader != (Role{CPU: "2", Memory: "2Gi", DeadlineS: 900, CommandTimeoutS: 600}) || !b.HasGrader() {
+		t.Fatalf("grader defaults: %+v", b.Grader)
+	}
+	if b.Prefetch != (Role{CPU: "2", Memory: "2Gi", DeadlineS: 900}) || b.Author != (Role{CPU: "2", Memory: "2Gi", DeadlineS: 1200}) {
+		t.Fatalf("prefetch/author defaults: %+v %+v", b.Prefetch, b.Author)
+	}
+	b = Resolve(tc, "node24", config.Target{Toolchain: "node24", GraderCPU: "4", GraderMemory: "4Gi", GraderDeadlineS: 1800,
+		CommandTimeoutS: 1200, AuthorCPU: "3", AuthorMemory: "3Gi", AuthorDeadlineS: 1800})
+	if b.Grader != (Role{CPU: "4", Memory: "4Gi", DeadlineS: 1800, CommandTimeoutS: 1200}) {
+		t.Fatalf("grader raised: %+v", b.Grader)
+	}
+	if b.Prefetch != (Role{CPU: "4", Memory: "4Gi", DeadlineS: 1800}) {
+		t.Fatalf("the prefetch mirrors the grader: %+v", b.Prefetch)
+	}
+	if b.Author != (Role{CPU: "3", Memory: "3Gi", DeadlineS: 1800}) {
+		t.Fatalf("author raised: %+v", b.Author)
+	}
+	want := "FORGE_GRADER_CPU,FORGE_GRADER_MEMORY,FORGE_GRADER_DEADLINE_S,FORGE_COMMAND_TIMEOUT_S,FORGE_AUTHOR_CPU,FORGE_AUTHOR_MEMORY,FORGE_AUTHOR_DEADLINE_S"
+	if strings.Join(b.Raised, ",") != want {
+		t.Fatalf("raised keys: %v", b.Raised)
+	}
+	// A toolchain without a grader block (the python test toolchain) keeps today's fallback.
+	if g := Resolve(Toolchain{}, "python", config.Target{}).Grader; g != DefaultGrader {
+		t.Fatalf("fallback: %+v", g)
+	}
+	// An operator-supplied toolchain gets operatorDefaults' floors.
+	var op Catalog
+	if got, _ := op.For(config.Target{ToolchainImage: "x"}); Resolve(got, "mine", config.Target{}).Grader.CommandTimeoutS != 600 ||
+		AuthorDefaults(got).CPU != "2" {
+		t.Fatalf("operator defaults: %+v", got)
+	}
+}
+
+func TestCheckTargetGraderAndAuthorFloors(t *testing.T) {
+	c := catalog(t)
+	lock := map[string]string{"TOOLCHAIN_NODE24_IMAGE": "r/x@sha256:" + strings.Repeat("b", 64)}
+	ok := config.Target{Name: "g", Toolchain: "node24", GraderCPU: "3", CommandTimeoutS: 900, AuthorCPU: "2500m", AuthorMemory: "4Gi", AuthorDeadlineS: 2400}
+	if err := CheckTarget(c, lock, ok); err != nil {
+		t.Fatal(err)
+	}
+	for key, tg := range map[string]config.Target{
+		"PILOT_GRADER_CPU":        {Name: "g", Toolchain: "node24", GraderCPU: "1"},
+		"PILOT_GRADER_MEMORY":     {Name: "g", Toolchain: "node24", GraderMemory: "1Gi"},
+		"PILOT_GRADER_DEADLINE_S": {Name: "g", Toolchain: "node24", GraderDeadlineS: 300},
+		"PILOT_COMMAND_TIMEOUT_S": {Name: "g", Toolchain: "node24", CommandTimeoutS: 120},
+		"PILOT_AUTHOR_CPU":        {Name: "g", Toolchain: "node24", AuthorCPU: "1"},
+		"PILOT_AUTHOR_MEMORY":     {Name: "g", Toolchain: "node24", AuthorMemory: "1Gi"},
+		"PILOT_AUTHOR_DEADLINE_S": {Name: "g", Toolchain: "node24", AuthorDeadlineS: 600},
+	} {
+		err := CheckTarget(c, lock, tg)
+		if err == nil || !strings.Contains(err.Error(), names.Display(key)) || !strings.Contains(err.Error(), "may only raise") {
+			t.Errorf("%s: %v", key, err)
+		}
+	}
+	// contracts/profile-keys.md: a command timeout above the resolved grader deadline.
+	err := CheckTarget(c, lock, config.Target{Name: "g", Toolchain: "node24", CommandTimeoutS: 1000})
+	if err == nil || !strings.Contains(err.Error(), "exceeds the grader deadline (900 s)") {
+		t.Errorf("timeout > deadline: %v", err)
+	}
+	if err := CheckTarget(c, lock, config.Target{Name: "g", Toolchain: "node24", CommandTimeoutS: 1000, GraderDeadlineS: 1200}); err != nil {
+		t.Errorf("a raised deadline makes room: %v", err)
 	}
 }

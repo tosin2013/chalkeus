@@ -364,11 +364,14 @@ FORGE_GITHUB_ISSUES=off
   project wants a human sign-off on every change (for example a DCO policy), turn on **Settings →
   General → Require contributors to sign off on web-based commits** in the target repository:
   when you squash-merge a pilot PR in the web interface, GitHub adds **your** `Signed-off-by`.
-- **Optional keys** may only raise the toolchain's defaults: `FORGE_GRADER_MEMORY`,
-  `FORGE_GRADER_DEADLINE_S` and `FORGE_CACHE_SIZE`; for the agent's pod, `FORGE_WORKER_CPU`
+- **Optional keys** may only raise the toolchain's defaults: for the grader (and the prefetch,
+  which gets the same), `FORGE_GRADER_CPU`, `FORGE_GRADER_MEMORY` and `FORGE_GRADER_DEADLINE_S`,
+  and `FORGE_COMMAND_TIMEOUT_S` (each test command's timeout, at most the grader deadline);
+  `FORGE_CACHE_SIZE`; for the agent's pod, `FORGE_WORKER_CPU`
   (default `2`), `FORGE_WORKER_MEMORY` (default `2Gi`) and `FORGE_WORKER_DEADLINE_S` (seconds
-  per attempt, default 1200); for the test author's Job, `FORGE_AUTHOR_DEADLINE_S` (seconds per
-  author Job, default 1200). `FORGE_MAX_INPUT_MB` (default 50) limits the repository snapshot.
+  per attempt, default 1200); for the test author's Job, `FORGE_AUTHOR_CPU` (default `2`),
+  `FORGE_AUTHOR_MEMORY` (default `2Gi`) and `FORGE_AUTHOR_DEADLINE_S` (seconds per author Job,
+  default 1200). `./chalkeus forge targets` lists the keys each target raises. `FORGE_MAX_INPUT_MB` (default 50) limits the repository snapshot.
   A run keeps the budget it started with; delete a line to go back to the default for the next
   run. The worker stops the agent 2 minutes before its deadline, so an attempt that runs out of
   time still keeps its change, log, tokens and cost as evidence (it isn't graded), and the

@@ -227,9 +227,13 @@ func TestCheckAndSubmit(t *testing.T) {
 	if _, err := Submit(context.Background(), w.env, "006"); code(err) != CodeDraftNotChecked {
 		t.Fatalf("a failed check can't be submitted: %v", err)
 	}
+	w.env.Budget = map[string]any{"grader": map[string]any{"cpu": "3"}} // 030 T022
 	d, err := draftAndCheck(t, w, "pass")
 	if err != nil || d.State != "checked(pass)" || !strings.Contains(w.out.String(), marker) {
 		t.Fatalf("the author sees its own output: %v\n%s", err, w.out)
+	}
+	if again, err := LoadDraft(Root(w.env.EvidenceRoot), d.ID, "", ""); err != nil || fmt.Sprint(again.Budget) != "map[grader:map[cpu:3]]" {
+		t.Fatalf("draft.json records the budget resolved at check start: %v %v", err, again)
 	}
 	write(t, filepath.Join(d.Workspace, "draft"), "tests/test_more.py", "x")
 	if _, err := Submit(context.Background(), w.env, "006"); code(err) != CodeDraftNotChecked {

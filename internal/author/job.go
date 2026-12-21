@@ -40,7 +40,10 @@ type JobEnv struct {
 	TokenCap   string
 	ModelFiles []string // the worker's opencode.json and key file (the only Secret)
 	Deadline   int      // seconds
-	FreeModels bool     // the target opted in to OpenCode's free models
+	// CPU and Memory are the author container's limits (030 T021: the author budget); "" = 2 / 2Gi.
+	CPU        string
+	Memory     string
+	FreeModels bool // the target opted in to OpenCode's free models
 	// Checks runs A01-A05 against the running author namespace (nil skips them, in tests).
 	Checks func(ns, draftID string) []AuthorCheck
 }
@@ -75,7 +78,7 @@ func RunJob(ctx context.Context, je JobEnv, d *Draft, attempt int, prompt string
 	jobYAML, err := k8s.Render(filepath.Join(je.Manifests, "author-job.yaml.tmpl"), map[string]string{"NS": ns,
 		"DEADLINE": fmt.Sprint(je.Deadline), "TOOLS_IMAGE": je.Images["tools"], "WORKER_IMAGE": je.Images["worker"],
 		"PILOT_MODEL": je.Model, "SPEND_CAP": je.SpendCap, "TOKEN_CAP": je.TokenCap, "INPUT_LIMIT": "1Gi",
-		"DISABLE_FREE_MODELS": disableFree(je.FreeModels)})
+		"DISABLE_FREE_MODELS": disableFree(je.FreeModels), "AUTHOR_CPU": orDefault(je.CPU, "2"), "AUTHOR_MEMORY": orDefault(je.Memory, "2Gi")})
 	if err != nil {
 		return fail("harness_error", err)
 	}
@@ -252,4 +255,11 @@ func disableFree(allow bool) string {
 		return "0"
 	}
 	return "1"
+}
+
+func orDefault(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
 }

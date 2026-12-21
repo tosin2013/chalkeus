@@ -96,6 +96,9 @@ type Draft struct {
 	WatchDecision string      `json:"watch_decision,omitempty"`
 	// 041: the model that wrote the draft (the last author Job's); "" for a draft written by hand.
 	Model string `json:"model,omitempty"`
+	// Budget is the budget resolved when the last check started (030 T022): the grader's role
+	// sizes the check, the author's role the author Job.
+	Budget any `json:"budget,omitempty"`
 
 	// lastOutput is the drafted tests' output from the last check (never stored; 018 FR, 024 R5).
 	lastOutput string

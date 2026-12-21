@@ -1,6 +1,7 @@
 package author
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -69,9 +70,19 @@ func TestAuthorNamespaceTemplate(t *testing.T) {
 func TestAuthorJobTemplate(t *testing.T) {
 	docs := renderDocs(t, "author-job.yaml.tmpl", map[string]string{"DISABLE_FREE_MODELS": "1", "NS": "pilot-a-x-001", "DEADLINE": "1200",
 		"TOOLS_IMAGE": "t@sha256:1", "WORKER_IMAGE": "w@sha256:2", "PILOT_MODEL": "p/m", "SPEND_CAP": "1.0",
-		"TOKEN_CAP": "2000000", "INPUT_LIMIT": "512Mi"})
+		"TOKEN_CAP": "2000000", "INPUT_LIMIT": "512Mi", "AUTHOR_CPU": "3", "AUTHOR_MEMORY": "4Gi"})
 	if len(docs) != 1 || docs[0]["kind"] != "Job" {
 		t.Fatalf("one Job, got %v", docs)
+	}
+	// 030 T018/T021: the author container carries the author budget.
+	found := false
+	for _, c := range ll(mm(mm(mm(docs[0]["spec"])["template"])["spec"])["containers"]) {
+		if lim := mm(mm(mm(c)["resources"])["limits"]); fmt.Sprint(lim["cpu"]) == "3" && fmt.Sprint(lim["memory"]) == "4Gi" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("the author container must carry the author budget's limits")
 	}
 	pod := mm(mm(mm(docs[0]["spec"])["template"])["spec"])
 	if pod["automountServiceAccountToken"] != false || pod["serviceAccountName"] != "author" {
@@ -103,7 +114,7 @@ func TestAuthorJobTemplate(t *testing.T) {
 // The isolation checks find the author's pod by this label (checks.RunAuthorChecks).
 func TestAuthorJobPodLabel(t *testing.T) {
 	docs := renderDocs(t, "author-job.yaml.tmpl", map[string]string{"DISABLE_FREE_MODELS": "1", "NS": "n", "DEADLINE": "1", "TOOLS_IMAGE": "t",
-		"WORKER_IMAGE": "w", "PILOT_MODEL": "m", "SPEND_CAP": "1", "TOKEN_CAP": "1", "INPUT_LIMIT": "1Mi"})
+		"WORKER_IMAGE": "w", "PILOT_MODEL": "m", "SPEND_CAP": "1", "TOKEN_CAP": "1", "INPUT_LIMIT": "1Mi", "AUTHOR_CPU": "2", "AUTHOR_MEMORY": "2Gi"})
 	if mm(mm(mm(mm(docs[0]["spec"])["template"])["metadata"])["labels"])["app"] != "author" {
 		t.Fatal("the author pod must carry app=author")
 	}
