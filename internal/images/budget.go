@@ -97,6 +97,44 @@ func (b Budget) Line(retryLimit int) string {
 		b.SpendCapUSD, src(b.SpendSource), b.Worker.DeadlineS/60, src(b.DeadlineSource), limits, b.SpendCapUSD*float64(1+retryLimit), 1+retryLimit)
 }
 
+// RolesLine is each role's budget for the mode approval (030 FR-012): CPU, memory and job deadline
+// for the worker, grader, prefetch and author, the grader's per-command timeout, and a * on every
+// value the profile raised; "catalog budget" when it raised none. Runs recorded before Phase 3 (no
+// grader) print the worker only.
+func (b Budget) RolesLine() string {
+	raised := map[string]bool{}
+	for _, k := range b.Raised {
+		raised[k] = true
+	}
+	mark := func(v, key string) string {
+		if raised[key] {
+			return v + "*"
+		}
+		return v
+	}
+	role := func(name, key string, r Role) string {
+		s := fmt.Sprintf("%s %s CPU / %s / %s s", name, mark(r.CPU, "FORGE_"+key+"_CPU"), mark(r.Memory, "FORGE_"+key+"_MEMORY"),
+			mark(strconv.Itoa(r.DeadlineS), "FORGE_"+key+"_DEADLINE_S"))
+		if r.CommandTimeoutS > 0 {
+			s += fmt.Sprintf(", commands %s s", mark(strconv.Itoa(r.CommandTimeoutS), "FORGE_COMMAND_TIMEOUT_S"))
+		}
+		return s
+	}
+	parts := []string{role("worker", "WORKER", b.Worker)}
+	if b.HasGrader() {
+		p := b.Prefetch
+		parts = append(parts, role("grader", "GRADER", b.Grader), role("prefetch", "GRADER", Role{CPU: p.CPU, Memory: p.Memory, DeadlineS: p.DeadlineS}))
+		if b.Author.CPU != "" {
+			parts = append(parts, role("author", "AUTHOR", b.Author))
+		}
+	}
+	tail := "catalog budget"
+	if len(b.Raised) > 0 {
+		tail = "* raised by the profile: " + strings.Join(b.Raised, ", ")
+	}
+	return "roles: " + strings.Join(parts, "; ") + " (" + tail + ")"
+}
+
 // ApplyItem applies an item's per-attempt Budget (USD) and Deadline (seconds), 0 = not set, to a
 // resolved budget. defaultSpend is forge.env's spend cap. A value above the maximum (the
 // target's, or the default when the target declares none) refuses with ITEM_BUDGET_OVER_MAX; a

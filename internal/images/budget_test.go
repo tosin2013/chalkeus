@@ -202,3 +202,19 @@ func TestCheckTargetGraderAndAuthorFloors(t *testing.T) {
 		t.Errorf("a raised deadline makes room: %v", err)
 	}
 }
+
+// 030 T031: the mode approval lists each role's budget and marks raised values; with no raises it
+// says the catalog budget is used.
+func TestRolesLine(t *testing.T) {
+	b := Budget{Worker: Role{CPU: "2", Memory: "2Gi", DeadlineS: 1200}, Grader: Role{CPU: "3", Memory: "4Gi", DeadlineS: 600, CommandTimeoutS: 300},
+		Prefetch: Role{CPU: "3", Memory: "4Gi", DeadlineS: 600}, Author: Role{CPU: "2", Memory: "2Gi", DeadlineS: 1200},
+		Raised: []string{"FORGE_GRADER_CPU", "FORGE_GRADER_MEMORY"}}
+	want := "roles: worker 2 CPU / 2Gi / 1200 s; grader 3* CPU / 4Gi* / 600 s, commands 300 s; prefetch 3* CPU / 4Gi* / 600 s; author 2 CPU / 2Gi / 1200 s (* raised by the profile: FORGE_GRADER_CPU, FORGE_GRADER_MEMORY)"
+	if got := b.RolesLine(); got != want {
+		t.Fatalf("\n got %s\nwant %s", got, want)
+	}
+	b.Raised = nil
+	if got := b.RolesLine(); !strings.HasSuffix(got, "(catalog budget)") || strings.Contains(got, "*") {
+		t.Fatal(got)
+	}
+}

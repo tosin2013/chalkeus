@@ -214,8 +214,8 @@ func (p *P) modeExtra(run *evidence.Run) string {
 	if ml := modelLine(run); ml != "" { // 052
 		s += "\n  " + ml
 	}
-	if p.budget != nil { // 059 part 2 FR-005
-		s += "\n  " + p.budget.Line(p.Cfg.RetryLimit())
+	if p.budget != nil { // 059 part 2 FR-005; 030 FR-012: each role's budget
+		s += "\n  " + p.budget.Line(p.Cfg.RetryLimit()) + "\n  " + p.budget.RolesLine()
 	}
 	if p.freeModels(run) {
 		s += "\n  models: OpenCode's free models are allowed for this target (FORGE_ALLOW_FREE_MODELS=on)"
@@ -243,8 +243,8 @@ func (p *P) modeExtraGitHub(run *evidence.Run) string {
 	if ml := modelLine(run); ml != "" { // 052
 		s += "; " + ml
 	}
-	if p.budget != nil { // 059 part 2 FR-005
-		s += "; " + p.budget.Line(p.Cfg.RetryLimit())
+	if p.budget != nil { // 059 part 2 FR-005; 030 FR-012: each role's budget
+		s += "; " + p.budget.Line(p.Cfg.RetryLimit()) + "; " + p.budget.RolesLine()
 	}
 	if p.freeModels(run) {
 		s += "; free models allowed (FORGE_ALLOW_FREE_MODELS=on)"

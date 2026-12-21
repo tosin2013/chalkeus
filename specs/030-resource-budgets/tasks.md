@@ -113,9 +113,9 @@ message; `forge run` refuses to start.
 
 **Independent Test**: approving a raised-budget run shows each role with raised values marked; `run.json.budget` matches.
 
-- [ ] T031 [P] [US4] Go tests in `internal/pipeline/pipeline_test.go` and `internal/audit/audit_test.go`: the mode text lists every role's CPU, memory and times and marks raised keys; "catalog budget" when none; the audit fails when `run.json.budget` differs from the approved mode's, and skips evidence without `budget`
-- [ ] T032 [US4] Mode summary in `internal/pipeline/pipeline.go` gains `budget`; terminal mode text and the GitHub decision comment (`internal/ghloop/`) print it
-- [ ] T033 [US4] New audit check in `internal/audit/audit.go` comparing `run.json.budget` with the approved mode (runs recorded after this feature only, FR-022-style compatibility)
+- [X] T031 [P] [US4] Go tests in `internal/pipeline/pipeline_test.go` and `internal/audit/audit_test.go`: the mode text lists every role's CPU, memory and times and marks raised keys; "catalog budget" when none; the audit fails when `run.json.budget` differs from the approved mode's, and skips evidence without `budget` Done: `TestRolesLine` (images: the roles' budget is formatted in `images.Budget.RolesLine`, so the test lives there) and `TestAU17` (audit).
+- [X] T032 [US4] Mode summary in `internal/pipeline/pipeline.go` gains `budget`; terminal mode text and the GitHub decision comment (`internal/ghloop/`) print it Done: `RolesLine` follows the budget line in the terminal mode text and the GitHub decision text (`modeExtraGitHub`, which `decisions` posts); an item run's mode records it as `budget_roles`.
+- [X] T033 [US4] New audit check in `internal/audit/audit.go` comparing `run.json.budget` with the approved mode (runs recorded after this feature only, FR-022-style compatibility) Done: AU17 in `internal/audit/budget.go`; no row for runs whose mode has no `budget_roles`.
 
 **Checkpoint**: SC-005 holds on a fixture run.
 

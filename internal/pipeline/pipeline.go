@@ -253,8 +253,11 @@ func modeJSON(m map[string]any) string { return decisions.PyJSON(mustJSON(m)) }
 func mustJSON(v any) string { raw, _ := json.Marshal(v); return string(raw) }
 
 func (p *P) confirmMode(run *evidence.Run) (bool, string) {
-	p.runBudget(run)
+	b := p.runBudget(run)
 	mode := p.ModeOf()
+	if run.Kind() == evidence.KindItem && b.HasGrader() { // 030 T032: the roles' budget is part of what's approved (audit AU17)
+		mode["budget_roles"] = b.RolesLine()
+	}
 	run.State["proposed_mode"] = mode
 	_ = run.Save()
 	p.say("Run mode for this pilot: %s", modeJSON(mode))
