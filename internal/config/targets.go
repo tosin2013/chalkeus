@@ -55,6 +55,10 @@ type Target struct {
 	WorkerCPU       string
 	WorkerMemory    string
 	WorkerDeadlineS int
+	// 059 part 2: the most an item may set per attempt (FORGE_MAX_SPEND_CAP_USD,
+	// FORGE_MAX_WORKER_DEADLINE_S); 0 = the default is the maximum, so items may only lower.
+	MaxSpendCapUSD     float64
+	MaxWorkerDeadlineS int
 	// AuthorDeadlineS raises the test author Job's active deadline (030 T021; default 1200 s).
 	AuthorDeadlineS int
 	CacheSize       string // optional override
@@ -468,7 +472,8 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 	for k, dst := range map[string]*int{"PILOT_GRADER_DEADLINE_S": &t.GraderDeadlineS, "PILOT_MAX_INPUT_MB": &t.MaxInputMB,
 		"PILOT_WORKER_DEADLINE_S": &t.WorkerDeadlineS, "PILOT_AUTHOR_DEADLINE_S": &t.AuthorDeadlineS,
 		"PILOT_AUTHOR_INTERVAL_S": &t.AuthorIntervalS, "PILOT_AUTHOR_AUTO_ATTEMPTS": &t.AuthorAttempts,
-		"PILOT_STEP_INTERVAL_S": &t.StepIntervalS, "PILOT_REFERENCE_REPEATS": &t.ReferenceRepeats} {
+		"PILOT_STEP_INTERVAL_S": &t.StepIntervalS, "PILOT_REFERENCE_REPEATS": &t.ReferenceRepeats,
+		"PILOT_MAX_WORKER_DEADLINE_S": &t.MaxWorkerDeadlineS} {
 		if x := v[k]; x != "" {
 			n, err := strconv.Atoi(x)
 			if err != nil || n <= 0 {
@@ -476,6 +481,13 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 			}
 			*dst = n
 		}
+	}
+	if x := strings.TrimSpace(v["PILOT_MAX_SPEND_CAP_USD"]); x != "" {
+		f, err := strconv.ParseFloat(strings.TrimPrefix(x, "$"), 64)
+		if err != nil || f <= 0 {
+			return Target{}, invalid("PILOT_MAX_SPEND_CAP_USD", "must be a dollar amount above 0, like 5 or 2.50")
+		}
+		t.MaxSpendCapUSD = f
 	}
 	if t.ReferenceRepeats == 1 {
 		return Target{}, invalid("PILOT_REFERENCE_REPEATS", "must be at least 2: one run can't show a flaky test")

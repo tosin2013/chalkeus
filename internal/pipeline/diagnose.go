@@ -26,6 +26,10 @@ func (p *P) diagnoseAttempt(run *evidence.Run, task string, n int, att map[strin
 	}
 	in.Extensions = strList(run.State["spec_extensions"]) // US5 FR-019
 	in.PrevDeadlineNoTrig = prevDeadlineNoTrigger(run, task, n)
+	if b := p.runBudget(run); p.item() && b.SpendSource != "" { // 059 part 2: name the item's Notes line
+		in.ItemBudget = &diagnose.ItemBudget{Item: itemOf(run), SpendCapUSD: b.SpendCapUSD, DeadlineS: b.Worker.DeadlineS,
+			MaxSpendCapUSD: b.MaxSpendCapUSD, MaxDeadlineS: b.MaxDeadlineS, MaxSpendSource: b.MaxSpendSource, MaxDeadlineSource: b.MaxDeadlineSource}
+	}
 	d := diagnose.Diagnose(in)
 	if err := diagnose.Write(dir, d); err != nil {
 		_ = run.Event("attempt", task, n, "attempt_diagnosis_error", err.Error())

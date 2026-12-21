@@ -1,6 +1,7 @@
 package images
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -41,6 +42,86 @@ type Budget struct {
 	Worker Role     `json:"worker"`
 	Raised []string `json:"raised"`
 	Source string   `json:"source"`
+	// 059 part 2: the per-attempt spend cap fixed at run start, where each value came from
+	// ("item" | "default") and the maximums in force ("target" when the profile declares one,
+	// otherwise "default": the default is the maximum). Absent in runs from before 059 part 2.
+	SpendCapUSD       float64 `json:"spend_cap_usd,omitempty"`
+	SpendSource       string  `json:"spend_source,omitempty"`
+	DeadlineSource    string  `json:"deadline_source,omitempty"`
+	MaxSpendCapUSD    float64 `json:"max_spend_cap_usd,omitempty"`
+	MaxDeadlineS      int     `json:"max_deadline_s,omitempty"`
+	MaxSpendSource    string  `json:"max_spend_source,omitempty"`
+	MaxDeadlineSource string  `json:"max_deadline_source,omitempty"`
+}
+
+// DefaultSpend is forge.env's per-attempt spend cap (PILOT_SPEND_CAP_USD), $1.00 when unset.
+func DefaultSpend(cfgValue string) float64 {
+	v, err := strconv.ParseFloat(strings.TrimSpace(cfgValue), 64)
+	if err != nil || v <= 0 {
+		return 1.0
+	}
+	return v
+}
+
+// ItemChoice says whether the item set its own spend cap or deadline.
+func (b Budget) ItemChoice() bool { return b.SpendSource == "item" || b.DeadlineSource == "item" }
+
+// Line is the budget as the mode and `forge gate` show it (contracts/cli.md): each per-attempt
+// value with its source, the maximums, and the most the run can spend with retryLimit retries.
+func (b Budget) Line(retryLimit int) string {
+	src := func(s string) string {
+		if s == "item" {
+			return "from the item's entry"
+		}
+		return "default"
+	}
+	limits := "max: the defaults"
+	if b.MaxSpendSource == "target" || b.MaxDeadlineSource == "target" {
+		limits = fmt.Sprintf("max $%.2f / %d min", b.MaxSpendCapUSD, b.MaxDeadlineS/60)
+	}
+	return fmt.Sprintf("budget: spend cap $%.2f per attempt (%s), deadline %d min per attempt (%s); %s; run at most $%.2f (%d attempts)",
+		b.SpendCapUSD, src(b.SpendSource), b.Worker.DeadlineS/60, src(b.DeadlineSource), limits, b.SpendCapUSD*float64(1+retryLimit), 1+retryLimit)
+}
+
+// ApplyItem applies an item's per-attempt Budget (USD) and Deadline (seconds), 0 = not set, to a
+// resolved budget. defaultSpend is forge.env's spend cap. A value above the maximum (the
+// target's, or the default when the target declares none) refuses with ITEM_BUDGET_OVER_MAX; a
+// declared spend maximum below the default is the profile's error (TARGET_INVALID). CheckTarget
+// already refuses a deadline maximum below the default.
+func ApplyItem(b Budget, spend float64, deadlineS int, t config.Target, defaultSpend float64) (Budget, string, string) {
+	b.Raised = append([]string{}, b.Raised...)
+	b.MaxSpendCapUSD, b.MaxSpendSource = defaultSpend, "default"
+	if t.MaxSpendCapUSD > 0 {
+		if t.MaxSpendCapUSD < defaultSpend {
+			return b, "TARGET_INVALID", fmt.Sprintf("targets/%s.env: FORGE_MAX_SPEND_CAP_USD ($%.2f) may not be below the spend cap default ($%.2f)", t.Name, t.MaxSpendCapUSD, defaultSpend)
+		}
+		b.MaxSpendCapUSD, b.MaxSpendSource = t.MaxSpendCapUSD, "target"
+	}
+	b.MaxDeadlineS, b.MaxDeadlineSource = b.Worker.DeadlineS, "default"
+	if t.MaxWorkerDeadlineS > 0 {
+		b.MaxDeadlineS, b.MaxDeadlineSource = max(t.MaxWorkerDeadlineS, b.Worker.DeadlineS), "target"
+	}
+	limit := func(src, key string) string {
+		if src == "target" {
+			return "target maximum"
+		}
+		return "the default; no maximum declared: set " + key + " in the target profile to allow more"
+	}
+	b.SpendCapUSD, b.SpendSource = defaultSpend, "default"
+	if spend > 0 {
+		if spend > b.MaxSpendCapUSD+1e-9 {
+			return b, "ITEM_BUDGET_OVER_MAX", fmt.Sprintf("Budget: $%.2f is above the limit of $%.2f per attempt (%s)", spend, b.MaxSpendCapUSD, limit(b.MaxSpendSource, "FORGE_MAX_SPEND_CAP_USD"))
+		}
+		b.SpendCapUSD, b.SpendSource = spend, "item"
+	}
+	b.DeadlineSource = "default"
+	if deadlineS > 0 {
+		if deadlineS > b.MaxDeadlineS {
+			return b, "ITEM_BUDGET_OVER_MAX", fmt.Sprintf("Deadline: %d min is above the limit of %d min per attempt (%s)", deadlineS/60, b.MaxDeadlineS/60, limit(b.MaxDeadlineSource, "FORGE_MAX_WORKER_DEADLINE_S"))
+		}
+		b.Worker.DeadlineS, b.DeadlineSource = deadlineS, "item"
+	}
+	return b, "", ""
 }
 
 // WorkerDefaults is the worker's catalog budget for a toolchain.

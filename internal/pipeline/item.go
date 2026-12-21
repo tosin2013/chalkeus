@@ -135,6 +135,13 @@ func (p *P) RunItem(item, sliceID string) int {
 		p.say("run %s refused (%s): %s", run.ID, code, why)
 		return ExitRefuse
 	}
+	p.itemRC = &res.RunChoices
+	if code, why := p.checkBudget(run); code != "" { // 059 part 2 FR-004: before the mode, before any worker
+		_ = run.SetRunState("failed", code)
+		_, _ = run.WriteSummary()
+		p.say("run %s refused (%s): item %s: %s", run.ID, code, item, why)
+		return ExitRefuse
+	}
 
 	if p.issuesOn() { // 004: mirror the target's roadmap only when the profile opted in
 		l, err := p.loop()
@@ -198,6 +205,9 @@ func (p *P) modeExtra(run *evidence.Run) string {
 	if ml := modelLine(run); ml != "" { // 052
 		s += "\n  " + ml
 	}
+	if p.budget != nil { // 059 part 2 FR-005
+		s += "\n  " + p.budget.Line(p.Cfg.RetryLimit())
+	}
 	if p.freeModels(run) {
 		s += "\n  models: OpenCode's free models are allowed for this target (FORGE_ALLOW_FREE_MODELS=on)"
 	}
@@ -223,6 +233,9 @@ func (p *P) modeExtraGitHub(run *evidence.Run) string {
 	}
 	if ml := modelLine(run); ml != "" { // 052
 		s += "; " + ml
+	}
+	if p.budget != nil { // 059 part 2 FR-005
+		s += "; " + p.budget.Line(p.Cfg.RetryLimit())
 	}
 	if p.freeModels(run) {
 		s += "; free models allowed (FORGE_ALLOW_FREE_MODELS=on)"

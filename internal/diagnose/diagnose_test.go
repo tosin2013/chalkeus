@@ -172,3 +172,41 @@ func TestGlobs(t *testing.T) {
 		t.Error("package.json must not match package-lock.json")
 	}
 }
+
+// 059 part 2 (T017): "raise the budget" names the item's Notes line, within the maximum.
+func TestRaiseBudgetItemLine(t *testing.T) {
+	stop := func(reason string, ib *ItemBudget) string {
+		in := Input{Task: "007", Attempt: 1, Toolchain: "node24", Reason: reason, DeadlineS: 2400, TestSeconds: 600, ItemBudget: ib}
+		d := Diagnose(in)
+		if d.Recommend != RaiseBudget {
+			t.Fatalf("%s: want raise the budget, got %s", reason, d.Recommend)
+		}
+		return d.Text
+	}
+	ib := &ItemBudget{Item: "007", SpendCapUSD: 1, DeadlineS: 2400, MaxSpendCapUSD: 5, MaxDeadlineS: 5400, MaxSpendSource: "target", MaxDeadlineSource: "target"}
+	if txt := stop("deadline", ib); !strings.Contains(txt, `raise the budget: add "  - Deadline: 60m" under item 007's Notes (target maximum 90 min), then a new run (a run keeps the budget it started with)`) {
+		t.Fatalf("deadline: %s", txt)
+	}
+	capped := *ib
+	capped.DeadlineS, capped.MaxDeadlineS = 4800, 5400
+	if txt := stop("deadline", &capped); !strings.Contains(txt, `"  - Deadline: 90m"`) {
+		t.Fatalf("capped at the maximum: %s", txt)
+	}
+	at := *ib
+	at.DeadlineS = 5400
+	txt := stop("deadline", &at)
+	if !strings.Contains(txt, "item 007 is at the target's maximum (90 min); only the target's owner can raise FORGE_MAX_WORKER_DEADLINE_S") || strings.Contains(txt, "  - Deadline:") {
+		t.Fatalf("at the maximum: %s", txt)
+	}
+	if txt := stop("spend_cap", ib); !strings.Contains(txt, `add "  - Budget: $1.50" under item 007's Notes (target maximum $5.00)`) {
+		t.Fatalf("spend: %s", txt)
+	}
+	def := &ItemBudget{Item: "007", SpendCapUSD: 1, DeadlineS: 2400, MaxSpendCapUSD: 1, MaxDeadlineS: 2400, MaxSpendSource: "default", MaxDeadlineSource: "default"}
+	if txt := stop("deadline", def); !strings.Contains(txt, "item 007 is at the limit (40 min, the default: no maximum declared); only the target's owner can allow more with FORGE_MAX_WORKER_DEADLINE_S") {
+		t.Fatalf("default limit: %s", txt)
+	}
+	// Fixture runs and runs from before 059 part 2: the profile advice, unchanged.
+	if txt := stop("deadline", nil); !strings.Contains(txt, "raise the budget: FORGE_WORKER_DEADLINE_S in the target profile") {
+		t.Fatalf("no item budget: %s", txt)
+	}
+}

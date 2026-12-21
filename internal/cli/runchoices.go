@@ -10,6 +10,7 @@ import (
 
 	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/fixture"
+	"github.com/tosin2013/chalkeus/internal/images"
 	"github.com/tosin2013/chalkeus/internal/pipeline"
 	"github.com/tosin2013/chalkeus/internal/readiness"
 )
@@ -37,6 +38,16 @@ func isFreeFunc(ctx context.Context, cfg *config.Config) func(string) bool {
 }
 
 // gateModelLine is gate's model line, or a refusal code and reason.
+// gateBudgetLine (059 part 2, FR-006) is the budget an item's run would use, as the mode shows it,
+// or the refusal (ITEM_BUDGET_OVER_MAX, TARGET_INVALID).
+func gateBudgetLine(tc images.Toolchain, t config.Target, rc readiness.RunChoices, spendCap string, retryLimit int) (line, code, why string) {
+	b, code, why := images.ApplyItem(images.Resolve(tc, t.Toolchain, t), rc.Budget, rc.DeadlineS, t, images.DefaultSpend(spendCap))
+	if code != "" {
+		return "", code, why
+	}
+	return b.Line(retryLimit), "", ""
+}
+
 func gateModelLine(target []string, rc readiness.RunChoices, isFree func(string) bool, t config.Target) (line, code, why string) {
 	if len(target) == 0 {
 		return "", "", ""

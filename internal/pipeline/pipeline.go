@@ -15,6 +15,7 @@ import (
 	"github.com/tosin2013/chalkeus/internal/scm"
 	"github.com/tosin2013/chalkeus/internal/scm/hosts"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -37,6 +38,7 @@ import (
 	"github.com/tosin2013/chalkeus/internal/paths"
 	"github.com/tosin2013/chalkeus/internal/publisher"
 	"github.com/tosin2013/chalkeus/internal/pyrepr"
+	"github.com/tosin2013/chalkeus/internal/readiness"
 	"github.com/tosin2013/chalkeus/internal/reconcile"
 	"github.com/tosin2013/chalkeus/internal/runner"
 	"github.com/tosin2013/chalkeus/internal/verbose"
@@ -68,6 +70,8 @@ type P struct {
 	Target config.Target
 	// budget is the run's resolved resource budget (030), set by runBudget.
 	budget *images.Budget
+	// itemRC is the item's run choices from readiness (059), nil for a fixture run.
+	itemRC *readiness.RunChoices
 	// Network checks Calico's CNI token before each attempt and refreshes it when too short
 	// (031 T034; nil: skipped, as in tests).
 	Network func(need time.Duration) (string, error)
@@ -144,6 +148,9 @@ func (p *P) ModeOf() map[string]any {
 	if p.budget != nil && p.budget.Worker.DeadlineS > 0 {
 		deadline = p.budget.Worker.DeadlineS
 	}
+	if p.budget != nil && p.budget.SpendCapUSD > 0 { // 059 part 2: the value fixed at run start
+		cap = p.budget.SpendCapUSD
+	}
 	return map[string]any{"name": "step-by-step", "retry_limit": p.Cfg.RetryLimit(), "spend_cap_usd": evidence.PyFloat(cap),
 		"token_cap": tok, "worker_deadline_s": deadline}
 }
@@ -162,11 +169,7 @@ func (p *P) runBudget(run *evidence.Run) images.Budget {
 			return b
 		}
 	}
-	if p.item() {
-		b = images.Resolve(p.catalogEntry(), p.Target.Toolchain, p.Target)
-	} else {
-		b = images.Fixture()
-	}
+	b, _, _ = p.resolveBudget()
 	var stored map[string]any
 	if j, err := json.Marshal(b); err == nil {
 		_ = json.Unmarshal(j, &stored)
@@ -178,10 +181,70 @@ func (p *P) runBudget(run *evidence.Run) images.Budget {
 	return b
 }
 
+// resolveBudget is a new run's budget: the catalog's raised by the profile (030) and, for an item
+// run, the item's Budget/Deadline within the target's maximums (059 part 2). A refusal code
+// (ITEM_BUDGET_OVER_MAX, TARGET_INVALID) comes with the budget left at the defaults.
+func (p *P) resolveBudget() (images.Budget, string, string) {
+	if !p.item() {
+		return images.Fixture(), "", ""
+	}
+	b := images.Resolve(p.catalogEntry(), p.Target.Toolchain, p.Target)
+	var rc readiness.RunChoices
+	if p.itemRC != nil {
+		rc = *p.itemRC
+	}
+	nb, code, why := images.ApplyItem(b, rc.Budget, rc.DeadlineS, p.Target, images.DefaultSpend(p.Cfg.Get("PILOT_SPEND_CAP_USD")))
+	if code != "" {
+		return b, code, why
+	}
+	return nb, "", ""
+}
+
+// checkBudget refuses an item run whose Budget/Deadline is above the target's maximum, before the
+// mode and before any worker (FR-004); otherwise it fixes the run's budget now (FR-003).
+func (p *P) checkBudget(run *evidence.Run) (string, string) {
+	if _, ok := run.State["budget"]; !ok {
+		if _, code, why := p.resolveBudget(); code != "" {
+			return code, why
+		}
+	}
+	b := p.runBudget(run)
+	p.recordBudgetChoice(run, b)
+	return "", ""
+}
+
+// recordBudgetChoice (059 part 2, FR-011) adds the item's budget recommendation to run_choices and
+// whether the run's values match it. A recommendation never sets a limit; one above the current
+// maximum is noted, not refused. Nothing is recorded when the item has no budget lines.
+func (p *P) recordBudgetChoice(run *evidence.Run, b images.Budget) {
+	rc := p.itemRC
+	if rc == nil || (rc.BudgetRecommended == 0 && rc.DeadlineRecommendedS == 0 && !b.ItemChoice()) {
+		return
+	}
+	c, _ := run.State["run_choices"].(map[string]any)
+	if c == nil {
+		c = map[string]any{}
+	}
+	if _, done := c["budget_matched"]; done {
+		return // fixed at run start
+	}
+	c["budget_matched"] = "none"
+	if rc.BudgetRecommended > 0 || rc.DeadlineRecommendedS > 0 {
+		c["budget_recommended"], c["deadline_recommended_s"] = rc.BudgetRecommended, rc.DeadlineRecommendedS
+		same := (rc.BudgetRecommended == 0 || math.Abs(rc.BudgetRecommended-b.SpendCapUSD) < 1e-9) &&
+			(rc.DeadlineRecommendedS == 0 || rc.DeadlineRecommendedS == b.Worker.DeadlineS)
+		c["budget_matched"] = map[bool]string{true: "matches", false: "differs"}[same]
+		c["budget_recommended_over_max"] = rc.BudgetRecommended > b.MaxSpendCapUSD+1e-9 || rc.DeadlineRecommendedS > b.MaxDeadlineS
+	}
+	run.State["run_choices"] = c
+	_ = run.Save()
+}
+
 // workerLimits is the worker's part of the run's budget.
 func (p *P) workerLimits(run *evidence.Run) worker.Limits {
-	w := p.runBudget(run).Worker
-	return worker.Limits{CPU: w.CPU, Memory: w.Memory, DeadlineS: w.DeadlineS, SoftDeadlineS: w.SoftDeadlineS()}
+	b := p.runBudget(run)
+	w := b.Worker
+	return worker.Limits{CPU: w.CPU, Memory: w.Memory, DeadlineS: w.DeadlineS, SoftDeadlineS: w.SoftDeadlineS(), SpendCapUSD: b.SpendCapUSD}
 }
 
 func modeJSON(m map[string]any) string { return decisions.PyJSON(mustJSON(m)) }

@@ -171,6 +171,10 @@ func CheckTarget(c Catalog, lock map[string]string, t config.Target) error {
 	if t.WorkerDeadlineS != 0 && t.WorkerDeadlineS < wd.DeadlineS {
 		return low("PILOT_WORKER_DEADLINE_S", "may only raise the toolchain default "+strconv.Itoa(wd.DeadlineS))
 	}
+	// 059 part 2: a maximum below the default would refuse every item that sets nothing.
+	if def := max(t.WorkerDeadlineS, wd.DeadlineS); t.MaxWorkerDeadlineS != 0 && t.MaxWorkerDeadlineS < def {
+		return low("PILOT_MAX_WORKER_DEADLINE_S", "may not be below the worker deadline "+strconv.Itoa(def))
+	}
 	if t.AuthorDeadlineS != 0 && t.AuthorDeadlineS < AuthorDeadlineS {
 		return low("PILOT_AUTHOR_DEADLINE_S", "may only raise the default "+strconv.Itoa(AuthorDeadlineS))
 	}

@@ -1,7 +1,9 @@
 package readiness
 
 import (
+	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -13,6 +15,9 @@ import (
 //	  - Model: deepseek/deepseek-v4-pro
 //	  - Risk: high
 //	  - Model recommended: deepseek/deepseek-v4-pro — high risk: free models excluded
+//	  - Budget: $3
+//	  - Deadline: 60m
+//	  - Budget recommended: $2.50, 50m — 3 passing attempts on the target; +25%
 //
 // Keys are case-sensitive; anything else under Notes is ignored.
 
@@ -22,7 +27,13 @@ type RunChoices struct {
 	Risk               string `json:"risk,omitempty"` // "high" or ""
 	Recommended        string `json:"recommended,omitempty"`
 	RecommendedReasons string `json:"recommended_reasons,omitempty"`
-	// Problem is a refusal code (ITEM_MODEL_INVALID) with Detail, or "".
+	// 059 part 2: per-attempt spend cap (USD) and deadline (seconds); 0 = none (the default).
+	Budget                   float64 `json:"budget_usd,omitempty"`
+	DeadlineS                int     `json:"deadline_s,omitempty"`
+	BudgetRecommended        float64 `json:"budget_recommended_usd,omitempty"`
+	DeadlineRecommendedS     int     `json:"deadline_recommended_s,omitempty"`
+	BudgetRecommendedReasons string  `json:"budget_recommended_reasons,omitempty"`
+	// Problem is a refusal code (ITEM_MODEL_INVALID, ITEM_BUDGET_INVALID) with Detail, or "".
 	Problem string `json:"problem,omitempty"`
 	Detail  string `json:"detail,omitempty"`
 }
@@ -31,7 +42,9 @@ type RunChoices struct {
 func (c RunChoices) HighRisk() bool { return c.Risk == "high" }
 
 var (
-	runChoiceRE = regexp.MustCompile(`^\s{2,}- (Model|Risk|Model recommended):\s*(.*?)\s*$`)
+	runChoiceRE = regexp.MustCompile(`^\s{2,}- (Model|Risk|Model recommended|Budget|Deadline|Budget recommended):\s*(.*?)\s*$`)
+	moneyRE     = regexp.MustCompile(`^\$?(\d+(?:\.\d{1,2})?)$`)
+	durationRE  = regexp.MustCompile(`^(?:(\d+)\s*h)?\s*(?:(\d+)\s*(?:m|min|mins|minutes?))?$`)
 	fieldRE     = regexp.MustCompile(`^- \*\*[^*]+:\*\*`)
 	notesRE     = regexp.MustCompile(`^- \*\*Notes:\*\*`)
 	modelRE     = regexp.MustCompile(`^[^/\s]+/[^/\s]+$`)
@@ -43,7 +56,8 @@ func ParseRunChoices(roadmap, item string) RunChoices {
 	var c RunChoices
 	head := regexp.MustCompile(`^###\s+` + regexp.QuoteMeta(item) + `\b`)
 	inItem, inNotes := false, false
-	models := 0
+	models, budgets, deadlines := 0, 0, 0
+	var budgetLine, deadlineLine string
 	for _, line := range strings.Split(roadmap, "\n") {
 		switch {
 		case head.MatchString(line):
@@ -83,6 +97,24 @@ func ParseRunChoices(roadmap, item string) RunChoices {
 				}
 			}
 			c.Recommended = v
+		case "Budget":
+			budgets++
+			budgetLine = m[2]
+		case "Deadline":
+			deadlines++
+			deadlineLine = m[2]
+		case "Budget recommended":
+			// Advisory: a value that doesn't parse is ignored, never a refusal.
+			v := m[2]
+			for _, sep := range []string{" — ", " -- ", " - "} {
+				if a, b, ok := strings.Cut(v, sep); ok {
+					v, c.BudgetRecommendedReasons = strings.TrimSpace(a), strings.TrimSpace(b)
+					break
+				}
+			}
+			money, dur, _ := strings.Cut(v, ",")
+			c.BudgetRecommended, _ = ParseMoney(strings.TrimSpace(money))
+			c.DeadlineRecommendedS, _ = ParseDuration(strings.TrimSpace(dur))
 		}
 	}
 	switch {
@@ -91,7 +123,66 @@ func ParseRunChoices(roadmap, item string) RunChoices {
 	case models == 1 && !modelRE.MatchString(c.Model):
 		c.Problem, c.Detail = "ITEM_MODEL_INVALID", "item "+item+": `Model: "+c.Model+"` is not <provider>/<model>"
 	}
+	if c.Problem != "" {
+		return c
+	}
+	bad := func(why string) RunChoices {
+		c.Problem, c.Detail = "ITEM_BUDGET_INVALID", "item "+item+": "+why
+		return c
+	}
+	if budgets > 1 {
+		return bad("more than one `Budget:` line under its Notes")
+	}
+	if deadlines > 1 {
+		return bad("more than one `Deadline:` line under its Notes")
+	}
+	if budgets == 1 {
+		v, ok := ParseMoney(budgetLine)
+		if !ok {
+			return bad("`Budget: " + budgetLine + "` is not a dollar amount above 0 like $3 or $2.50")
+		}
+		c.Budget = v
+	}
+	if deadlines == 1 {
+		v, ok := ParseDuration(deadlineLine)
+		if !ok {
+			return bad("`Deadline: " + deadlineLine + "` is not a time like 60m, 90 min or 1h30m")
+		}
+		if v < MinDeadlineS {
+			return bad(fmt.Sprintf("`Deadline: %s` is below the minimum of %d min (the worker stops 2 min before the deadline)", deadlineLine, MinDeadlineS/60))
+		}
+		c.DeadlineS = v
+	}
 	return c
+}
+
+// MinDeadlineS is the shortest per-attempt deadline an item may set: the worker's stop margin
+// (images.SoftMarginS, 120 s) plus 5 minutes of useful work (research R4).
+const MinDeadlineS = 120 + 300
+
+// ParseMoney reads "$3", "$2.50" or "2.5": US dollars above 0, at most 2 decimals.
+func ParseMoney(s string) (float64, bool) {
+	m := moneyRE.FindStringSubmatch(strings.TrimSpace(s))
+	if m == nil {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(m[1], 64)
+	if err != nil || v <= 0 {
+		return 0, false
+	}
+	return v, true
+}
+
+// ParseDuration reads "60m", "90 min", "1h30m" or "2h" as seconds (0, false when malformed).
+func ParseDuration(s string) (int, bool) {
+	s = strings.TrimSpace(s)
+	m := durationRE.FindStringSubmatch(s)
+	if s == "" || m == nil || (m[1] == "" && m[2] == "") {
+		return 0, false
+	}
+	h, _ := strconv.Atoi(m[1])
+	mins, _ := strconv.Atoi(m[2])
+	return h*3600 + mins*60, true
 }
 
 // runChoicesSummary is the readiness rule's detail for valid run choices.
@@ -105,6 +196,12 @@ func runChoicesSummary(c RunChoices) string {
 	}
 	if c.Recommended != "" {
 		xs = append(xs, "recommended "+c.Recommended)
+	}
+	if c.Budget > 0 {
+		xs = append(xs, fmt.Sprintf("budget $%.2f", c.Budget))
+	}
+	if c.DeadlineS > 0 {
+		xs = append(xs, fmt.Sprintf("deadline %d min", c.DeadlineS/60))
 	}
 	if len(xs) == 0 {
 		return "none"

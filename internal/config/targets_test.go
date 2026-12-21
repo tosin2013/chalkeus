@@ -307,6 +307,26 @@ func TestLoadTargetWorkerBudget(t *testing.T) {
 	}
 }
 
+// 059 part 2 (T005): the optional per-attempt maximums parse; unset = 0 (the default is the maximum).
+func TestLoadTargetBudgetMaximums(t *testing.T) {
+	c := targetCfg(t)
+	writeTarget(t, c, "t", goodTarget+"FORGE_MAX_SPEND_CAP_USD=5\nFORGE_MAX_WORKER_DEADLINE_S=5400\n")
+	tg, err := c.LoadTarget("t", "")
+	if err != nil || tg.MaxSpendCapUSD != 5 || tg.MaxWorkerDeadlineS != 5400 {
+		t.Fatalf("%v %+v", err, tg)
+	}
+	writeTarget(t, c, "t", goodTarget)
+	if tg, _ = c.LoadTarget("t", ""); tg.MaxSpendCapUSD != 0 || tg.MaxWorkerDeadlineS != 0 {
+		t.Fatalf("unset maximums must stay 0: %+v", tg)
+	}
+	for _, bad := range []string{"FORGE_MAX_SPEND_CAP_USD=five\n", "FORGE_MAX_SPEND_CAP_USD=0\n", "FORGE_MAX_WORKER_DEADLINE_S=-1\n"} {
+		writeTarget(t, c, "t", goodTarget+bad)
+		if _, err := c.LoadTarget("t", ""); err == nil || !strings.Contains(err.Error(), "MAX_") {
+			t.Errorf("%q: want a profile error, got %v", bad, err)
+		}
+	}
+}
+
 // FORGE_ALLOW_FREE_MODELS is opt-in per target: off by default, on or off only.
 func TestTargetFreeModels(t *testing.T) {
 	c := targetCfg(t)

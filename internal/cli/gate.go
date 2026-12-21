@@ -17,6 +17,7 @@ import (
 	"github.com/tosin2013/chalkeus/internal/evidence"
 	"github.com/tosin2013/chalkeus/internal/fixture"
 	"github.com/tosin2013/chalkeus/internal/gate"
+	"github.com/tosin2013/chalkeus/internal/images"
 	"github.com/tosin2013/chalkeus/internal/paths"
 	"github.com/tosin2013/chalkeus/internal/readiness"
 )
@@ -139,6 +140,18 @@ func runItemReadiness(cmd *cobra.Command, l paths.Layout, item string) error {
 			res.Reasons = append([]string{code}, res.Reasons...)
 			res.Rules = append(res.Rules, readiness.Rule{ID: code, Result: "fail", Detail: why})
 		} else if line != "" {
+			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), line)
+		}
+	}
+	if res.Decision == "allow" { // 059 part 2: the budget this item's run would use
+		cat, _ := images.LoadCatalog(l)
+		tc, _ := cat.For(t)
+		line, code, why := gateBudgetLine(tc, t, res.RunChoices, cfg.Get("PILOT_SPEND_CAP_USD"), cfg.RetryLimit())
+		if code != "" {
+			res.Decision = "refuse"
+			res.Reasons = append([]string{code}, res.Reasons...)
+			res.Rules = append(res.Rules, readiness.Rule{ID: code, Result: "fail", Detail: "item " + item + ": " + why})
+		} else {
 			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), line)
 		}
 	}

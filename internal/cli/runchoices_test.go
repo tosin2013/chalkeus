@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/tosin2013/chalkeus/internal/config"
+	"github.com/tosin2013/chalkeus/internal/images"
 	"github.com/tosin2013/chalkeus/internal/readiness"
 )
 
@@ -70,5 +71,22 @@ func TestGateModelLine(t *testing.T) {
 	}
 	if _, code, _ := gateModelLine([]string{rGLM}, readiness.RunChoices{Model: rDS}, nameFree, tg); code != "ITEM_MODEL_NOT_LISTED" {
 		t.Fatalf("unlisted: %s", code)
+	}
+}
+
+// 059 part 2 (T014): forge gate's budget line, or the refusal.
+func TestGateBudgetLine(t *testing.T) {
+	tc := images.Toolchain{}
+	tg := config.Target{Name: "documcp", MaxSpendCapUSD: 5, MaxWorkerDeadlineS: 5400}
+	line, code, _ := gateBudgetLine(tc, tg, readiness.RunChoices{Budget: 3, DeadlineS: 3600}, "1.00", 2)
+	want := "budget: spend cap $3.00 per attempt (from the item's entry), deadline 60 min per attempt (from the item's entry); max $5.00 / 90 min; run at most $9.00 (3 attempts)"
+	if code != "" || line != want {
+		t.Fatalf("got %q %s\nwant %q", line, code, want)
+	}
+	if line, _, _ := gateBudgetLine(tc, config.Target{Name: "documcp"}, readiness.RunChoices{}, "1.00", 2); !strings.Contains(line, "$1.00 per attempt (default)") || !strings.Contains(line, "max: the defaults") {
+		t.Fatalf("defaults: %q", line)
+	}
+	if _, code, why := gateBudgetLine(tc, config.Target{Name: "documcp"}, readiness.RunChoices{Budget: 3}, "1.00", 2); code != "ITEM_BUDGET_OVER_MAX" || !strings.Contains(why, "$1.00") {
+		t.Fatalf("refusal: %s %s", code, why)
 	}
 }
