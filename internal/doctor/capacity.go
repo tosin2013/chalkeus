@@ -54,6 +54,9 @@ type Capacity struct {
 // Fail reports whether the check refuses a run.
 func (c Capacity) Fail() bool { return c.Result == "fail" }
 
+// Warned reports a check that could not be completed (unreadable nodes or quotas).
+func (c Capacity) Warned() bool { return c.Result == "warn" }
+
 // CapRole is one pod role the check covers.
 type CapRole struct {
 	Name  string // worker | grader | prefetch | author
@@ -242,6 +245,7 @@ func Check(l Lister, local bool, profile string, raised []string, roles []CapRol
 	// Each role must fit one node; report the first role, largest first, that fits none.
 	ordered := append([]CapRole{largest}, roles...)
 	seen := map[string]bool{}
+	var fitNode *nodeFree // the node the largest role fits, for the pass message
 	for _, r := range ordered {
 		if seen[r.Name] {
 			continue
@@ -249,9 +253,12 @@ func Check(l Lister, local bool, profile string, raised []string, roles []CapRol
 		seen[r.Name] = true
 		nc, nm := milli(r.Need.CPU), bytesOf(r.Need.Memory)
 		fits := false
-		for _, n := range nodes {
+		for i, n := range nodes {
 			if n.cpu >= nc && n.mem >= nm {
 				fits = true
+				if r.Name == largest.Name && fitNode == nil {
+					fitNode = &nodes[i]
+				}
 				break
 			}
 		}
@@ -283,14 +290,18 @@ func Check(l Lister, local bool, profile string, raised []string, roles []CapRol
 		}
 		return res
 	}
-	if q := quotaFail(l, roles); q != nil {
+	q, unreadable := quotaFail(l, roles)
+	if q != nil {
 		res.Result, res.Role, res.Need = "fail", q.role.Name, Quantity{q.role.Need.CPU, q.role.Need.Memory}
 		res.Quota = &q.name
 		res.Change = fmt.Sprintf("Raise the quota for the run namespaces, or lower %s (floor %s).", keyOf(q.role.Name, q.what), q.floor)
 		res.Message = fmt.Sprintf("%s: %s %q in %s allows %s %s; %s needs %s.", CodeCapacityInsufficient, q.kind, q.name, q.ns, q.field, q.allows, q.role.Name, q.need)
 		return res
 	}
-	best := nodes[0]
+	if unreadable != "" { // FR-009: the nodes fit, but a quota could not be read
+		return warn(unreadable)
+	}
+	best := *fitNode
 	res.Have = &Have{best.name, fmtCPU1(best.cpu), fmtMem(best.mem)}
 	res.Message = fmt.Sprintf("capacity: largest role %s needs %s CPU / %s; node %s has %s CPU / %s free for it",
 		largest.Name, largest.Need.CPU, largest.Need.Memory, best.name, res.Have.CPU, res.Have.Memory)
@@ -321,7 +332,7 @@ func applies(name, ns string, r CapRole) bool {
 // an administrator put on a role's run namespaces (pilot-w-*, pilot-g-*, pilot-a-*) and that the
 // role's limits exceed. Unreadable lists are skipped: the run-time unschedulable stop backs them
 // up (FR-009, FR-011).
-func quotaFail(l Lister, roles []CapRole) *quotaHit {
+func quotaFail(l Lister, roles []CapRole) (*quotaHit, string) {
 	check := func(kind, name, ns, field, allows string, r CapRole) *quotaHit {
 		if allows == "" {
 			return nil
@@ -339,7 +350,11 @@ func quotaFail(l Lister, roles []CapRole) *quotaHit {
 		}
 		return &quotaHit{kind, name, ns, field, allows, need, what, floor, r}
 	}
-	if qs, err := l.List("", "resourcequotas", ""); err == nil {
+	var unreadable []string
+	qs, err := l.List("", "resourcequotas", "")
+	if err != nil {
+		unreadable = append(unreadable, reason("resourcequotas", err))
+	} else {
 		for _, q := range qs {
 			md := mm(q["metadata"])
 			hard := mm(mm(q["spec"])["hard"])
@@ -349,13 +364,16 @@ func quotaFail(l Lister, roles []CapRole) *quotaHit {
 				}
 				for _, f := range []string{"limits.cpu", "limits.memory"} {
 					if h := check("ResourceQuota", str(md["name"]), str(md["namespace"]), f, str(hard[f]), r); h != nil {
-						return h
+						return h, ""
 					}
 				}
 			}
 		}
 	}
-	if lrs, err := l.List("", "limitranges", ""); err == nil {
+	lrs, err := l.List("", "limitranges", "")
+	if err != nil {
+		unreadable = append(unreadable, reason("limitranges", err))
+	} else {
 		for _, lr := range lrs {
 			md := mm(lr["metadata"])
 			for _, lim := range ll(mm(lr["spec"])["limits"]) {
@@ -369,14 +387,14 @@ func quotaFail(l Lister, roles []CapRole) *quotaHit {
 					}
 					for f, k := range map[string]string{"max cpu": "cpu", "max memory": "memory"} {
 						if h := check("LimitRange", str(md["name"]), str(md["namespace"]), f, str(mx[k]), r); h != nil {
-							return h
+							return h, ""
 						}
 					}
 				}
 			}
 		}
 	}
-	return nil
+	return nil, strings.Join(unreadable, "; ")
 }
 
 // AddCapacity records a capacity result as doctor's `== capacity` area.

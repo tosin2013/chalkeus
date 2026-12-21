@@ -31,10 +31,19 @@ func Check(ctx context.Context, e Env, item string, baseline Baseline) (*Draft, 
 	if e.Capacity != nil { // 030 T027: before anything is staged
 		c, refusal := e.Capacity()
 		d.Capacity = c
+		result := "pass"
 		if refusal != "" {
-			_ = d.Save()
+			result = "fail"
+		} else if m, _ := c.(interface{ Warned() bool }); m != nil && m.Warned() {
+			result = "warn"
+		}
+		_ = d.Event("capacity_checked", result)
+		_ = d.Save() // the budget and capacity of this check, even if a later step fails
+		if refusal != "" {
 			return d, &config.Error{Code: 2, Msg: refusal}
 		}
+	} else if e.Budget != nil {
+		_ = d.Save()
 	}
 	draftDir := filepath.Join(d.Workspace, "draft")
 	files, hash, err := DraftFiles(draftDir)

@@ -3,6 +3,7 @@
 package worker
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -431,6 +432,12 @@ func RunAttempt(d Deps, run *evidence.Run, cfg *config.Config, imgs map[string]s
 		handle = &h
 		if d.Item != nil {
 			if err := stageInputs(d, idir, ns); err != nil {
+				var ue *k8s.UnschedulableError
+				if errors.As(err, &ue) { // 030 US3: the worker pod never started; no attempt counts
+					update("failed", CapacityUnschedulable)
+					att["unschedulable"] = ue.Reason
+					return
+				}
 				update("failed", "harness_error")
 				_ = run.Event("attempt", task, n, "attempt_error", trim(err))
 				return

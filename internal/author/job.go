@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -71,7 +72,8 @@ func RunJob(ctx context.Context, je JobEnv, d *Draft, attempt int, prompt string
 	}
 	je.Cluster.DeleteNS(ns, true)
 	defer je.Cluster.DeleteNS(ns, false)
-	nsYAML, err := k8s.Render(filepath.Join(je.Manifests, "author-ns.yaml.tmpl"), map[string]string{"NS": ns, "DRAFT_ID": d.ID})
+	nsYAML, err := k8s.Render(filepath.Join(je.Manifests, "author-ns.yaml.tmpl"), map[string]string{"NS": ns, "DRAFT_ID": d.ID,
+		"AUTHOR_CPU": orDefault(je.CPU, "2"), "AUTHOR_MEMORY": orDefault(je.Memory, "2Gi")}) // 030: the quota fits the author's budget
 	if err != nil {
 		return fail("harness_error", err)
 	}
@@ -109,6 +111,10 @@ func RunJob(ctx context.Context, je JobEnv, d *Draft, attempt int, prompt string
 	}
 	defer je.Runner.Delete(h)
 	if err := je.Cluster.StageInputs(ns, "author", "receiver", "/stage", inTar, 5*time.Minute); err != nil {
+		var ue *k8s.UnschedulableError
+		if errors.As(err, &ue) { // 030 US3: the author pod never started
+			return fail("CAPACITY_UNSCHEDULABLE", fmt.Errorf("author pod waited %d s: %s", int(k8s.UnschedulableWait.Seconds()), ue.Reason))
+		}
 		return fail("harness_error", err)
 	}
 	verbose.V(1, "author %s: inputs staged (%d bytes), prompt %d bytes", ns, len(inTar), len(prompt))

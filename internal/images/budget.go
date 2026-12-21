@@ -2,6 +2,7 @@ package images
 
 import (
 	"fmt"
+	"k8s.io/apimachinery/pkg/api/resource"
 	"strconv"
 	"strings"
 
@@ -193,6 +194,20 @@ func WorkerDefaults(tc Toolchain) Role {
 	return r
 }
 
+// raisedQ reports whether a profile's CPU or memory quantity v is above the catalog's def,
+// numerically: `2000m` and `2`, or `2048Mi` and `2Gi`, are the same and not a raise.
+func raisedQ(v, def string) bool {
+	if v == "" {
+		return false
+	}
+	q, err1 := resource.ParseQuantity(v)
+	d, err2 := resource.ParseQuantity(def)
+	if err1 != nil || err2 != nil {
+		return v != def
+	}
+	return q.Cmp(d) > 0
+}
+
 // HasGrader reports whether the budget holds the grader's role (runs from 030 Phase 3 on).
 func (b Budget) HasGrader() bool { return b.Grader.CPU != "" }
 
@@ -233,11 +248,11 @@ func Resolve(tc Toolchain, toolchain string, t config.Target) Budget {
 	if tc.OperatorSupplied {
 		b.Source = "operator:" + toolchain
 	}
-	if t.WorkerCPU != "" && t.WorkerCPU != w.CPU {
+	if raisedQ(t.WorkerCPU, w.CPU) {
 		w.CPU = t.WorkerCPU
 		b.Raised = append(b.Raised, "FORGE_WORKER_CPU")
 	}
-	if t.WorkerMemory != "" && t.WorkerMemory != w.Memory {
+	if raisedQ(t.WorkerMemory, w.Memory) {
 		w.Memory = t.WorkerMemory
 		b.Raised = append(b.Raised, "FORGE_WORKER_MEMORY")
 	}
@@ -249,11 +264,11 @@ func Resolve(tc Toolchain, toolchain string, t config.Target) Budget {
 	b.Worker = w
 
 	g := GraderDefaults(tc)
-	if t.GraderCPU != "" && t.GraderCPU != g.CPU {
+	if raisedQ(t.GraderCPU, g.CPU) {
 		g.CPU = t.GraderCPU
 		b.Raised = append(b.Raised, "FORGE_GRADER_CPU")
 	}
-	if t.GraderMemory != "" && t.GraderMemory != g.Memory {
+	if raisedQ(t.GraderMemory, g.Memory) {
 		g.Memory = t.GraderMemory
 		b.Raised = append(b.Raised, "FORGE_GRADER_MEMORY")
 	}
@@ -269,11 +284,11 @@ func Resolve(tc Toolchain, toolchain string, t config.Target) Budget {
 	b.Prefetch = Role{CPU: g.CPU, Memory: g.Memory, DeadlineS: g.DeadlineS}
 
 	a := AuthorDefaults(tc)
-	if t.AuthorCPU != "" && t.AuthorCPU != a.CPU {
+	if raisedQ(t.AuthorCPU, a.CPU) {
 		a.CPU = t.AuthorCPU
 		b.Raised = append(b.Raised, "FORGE_AUTHOR_CPU")
 	}
-	if t.AuthorMemory != "" && t.AuthorMemory != a.Memory {
+	if raisedQ(t.AuthorMemory, a.Memory) {
 		a.Memory = t.AuthorMemory
 		b.Raised = append(b.Raised, "FORGE_AUTHOR_MEMORY")
 	}

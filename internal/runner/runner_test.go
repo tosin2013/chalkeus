@@ -2,6 +2,8 @@ package runner
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -44,9 +46,13 @@ func TestWaitUnschedulable(t *testing.T) {
 		t.Fatalf("taint: %s", got)
 	}
 
-	// Scheduled before the limit, then complete.
+	// Scheduled before the limit, then complete. The limit is long here so a slow updater can't
+	// turn this case into an Unschedulable (CodeRabbit, PR #367).
+	k8s.UnschedulableWait = 5 * time.Second
 	cs = fake.NewSimpleClientset(job.DeepCopy(), pendingPod(msg))
+	updated := make(chan struct{})
 	go func() {
+		defer close(updated)
 		time.Sleep(60 * time.Millisecond)
 		p := pendingPod("")
 		p.Status = corev1.PodStatus{Phase: corev1.PodRunning, Conditions: []corev1.PodCondition{{Type: corev1.PodScheduled, Status: corev1.ConditionTrue}}}
@@ -56,7 +62,23 @@ func TestWaitUnschedulable(t *testing.T) {
 		done.Status.Conditions = []batchv1.JobCondition{{Type: batchv1.JobComplete, Status: corev1.ConditionTrue}}
 		_, _ = cs.BatchV1().Jobs("pilot-g").UpdateStatus(context.Background(), done, metav1.UpdateOptions{})
 	}()
-	if got := (Jobs{C: &k8s.Client{CS: cs}}).Wait(h, 5*time.Second); got != "Complete" {
+	if got := (Jobs{C: &k8s.Client{CS: cs}}).Wait(h, 10*time.Second); got != "Complete" {
 		t.Fatalf("scheduled late: %s", got)
+	}
+	<-updated
+}
+
+// 030 US3 (CodeRabbit, PR #367): a pod that never schedules can't start its receiver, so the stop
+// must come from staging, before Wait.
+func TestStageInputsUnschedulable(t *testing.T) {
+	oldW, oldP := k8s.UnschedulableWait, k8s.WaitPoll
+	k8s.UnschedulableWait, k8s.WaitPoll = 150*time.Millisecond, 30*time.Millisecond
+	defer func() { k8s.UnschedulableWait, k8s.WaitPoll = oldW, oldP }()
+	msg := "0/1 nodes are available: 1 Insufficient memory."
+	c := &k8s.Client{CS: fake.NewSimpleClientset(pendingPod(msg))}
+	err := c.StageInputs("pilot-g", "grade-1", "receiver", "/stage", nil, 5*time.Second)
+	var ue *k8s.UnschedulableError
+	if !errors.As(err, &ue) || ue.Reason != msg || !strings.HasPrefix(err.Error(), "CAPACITY_UNSCHEDULABLE: pod waited 0 s: ") {
+		t.Fatalf("%v", err)
 	}
 }

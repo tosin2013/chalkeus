@@ -36,7 +36,8 @@ func ll(v any) []any          { x, _ := v.([]any); return x }
 // 024 R6: the author namespace has role author, one pod, no token, and egress only to DNS and
 // the author proxy.
 func TestAuthorNamespaceTemplate(t *testing.T) {
-	docs := renderDocs(t, "author-ns.yaml.tmpl", map[string]string{"NS": "pilot-a-stockroom-009", "DRAFT_ID": "20261119T000000Z"})
+	docs := renderDocs(t, "author-ns.yaml.tmpl", map[string]string{"NS": "pilot-a-stockroom-009", "DRAFT_ID": "20261119T000000Z",
+		"AUTHOR_CPU": "3", "AUTHOR_MEMORY": "4Gi"})
 	kinds := map[string]map[string]any{}
 	for _, d := range docs {
 		kinds[d["kind"].(string)+"/"+mm(d["metadata"])["name"].(string)] = d
@@ -44,6 +45,9 @@ func TestAuthorNamespaceTemplate(t *testing.T) {
 	ns := kinds["Namespace/pilot-a-stockroom-009"]
 	if mm(mm(ns["metadata"])["labels"])["chalkeus.io/role"] != "author" {
 		t.Fatal("namespace role must be author")
+	}
+	if hard := mm(mm(kinds["ResourceQuota/author-quota"]["spec"])["hard"]); fmt.Sprint(hard["limits.cpu"]) != "3" || fmt.Sprint(hard["limits.memory"]) != "4Gi" {
+		t.Fatalf("the author quota must fit the author's budget (030, CodeRabbit PR #367): %v", hard)
 	}
 	if kinds["ServiceAccount/author"]["automountServiceAccountToken"] != false {
 		t.Fatal("no service-account token")

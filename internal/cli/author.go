@@ -322,6 +322,7 @@ func authorWatchEnv(e author.Env, p *pipeline.P) (author.WatchEnv, error) {
 		slices = slice.CurrentOf
 	}
 	e.Reference, e.LoadReference = p.AuthorReference, author.LoadReference // 041 US3
+	e.Capacity = p.DraftCapacity                                           // 030 T027: automatic checks and author eval too
 	w := author.WatchEnv{Env: e, Baseline: p.AuthorBaseline, Status: targetStatus(e.Target), Slices: slices,
 		Job: func(ctx context.Context, d *author.Draft, attempt int, prompt string) author.JobRecord {
 			return author.RunJob(ctx, je, d, attempt, prompt)

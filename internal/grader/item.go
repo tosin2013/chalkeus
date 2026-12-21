@@ -1,6 +1,7 @@
 package grader
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -229,6 +230,12 @@ func GradeItem(l paths.Layout, c *k8s.Client, rn runner.Runner, run *evidence.Ru
 		}
 		handle = &h
 		if err := c.StageInputs(g.NS, job, "receiver", "/stage", tarb, 5*time.Minute); err != nil {
+			var ue *k8s.UnschedulableError
+			if errors.As(err, &ue) { // 030 US3: the grader pod never started
+				fail(CapacityUnschedulable, nil)
+				report["unschedulable"] = ue.Reason
+				return
+			}
 			fail("grader_error", err)
 			return
 		}
@@ -357,6 +364,11 @@ func Prefetch(l paths.Layout, c *k8s.Client, rn runner.Runner, run *evidence.Run
 	}
 	defer rn.Delete(h)
 	if err := c.StageInputs(g.NS, "prefetch", "receiver", "/stage", tarb, 5*time.Minute); err != nil {
+		var ue *k8s.UnschedulableError
+		if errors.As(err, &ue) { // 030 US3: the prefetch pod never started
+			rec["outcome"] = runner.Unschedulable
+			return fmt.Errorf("CAPACITY_UNSCHEDULABLE: prefetch pod waited %d s: %s", int(k8s.UnschedulableWait.Seconds()), ue.Reason)
+		}
 		return err
 	}
 	outcome := rn.Wait(h, time.Duration(g.DeadlineS+60)*time.Second)

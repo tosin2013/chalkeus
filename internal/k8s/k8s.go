@@ -781,32 +781,58 @@ func (c *Client) ExecStdin(ns, pod, container string, stdin io.Reader, timeout t
 // ReceiverReady waits until the Job's pod has its init container `container` running, and
 // returns the pod name ("" on timeout or if the pod ended first).
 func (c *Client) ReceiverReady(ns, job, container string, timeout time.Duration) string {
+	pod, _ := c.receiverReady(ns, job, container, timeout)
+	return pod
+}
+
+// UnschedulableError is StageInputs' error when the Job's pod stayed unschedulable for lack of CPU
+// or memory for UnschedulableWait before its receiver started (030 US3): the capacity stop.
+type UnschedulableError struct{ Reason string }
+
+func (e *UnschedulableError) Error() string {
+	return fmt.Sprintf("CAPACITY_UNSCHEDULABLE: pod waited %d s: %s", int(UnschedulableWait.Seconds()), e.Reason)
+}
+
+// receiverReady is ReceiverReady that also gives up, with the scheduler's reason, once the pod has
+// been unschedulable for lack of CPU or memory for UnschedulableWait.
+func (c *Client) receiverReady(ns, job, container string, timeout time.Duration) (string, string) {
 	end := time.Now().Add(timeout)
+	var unschedSince time.Time
 	for time.Now().Before(end) {
+		if ok, msg := c.PodUnschedulable(ns, job); !ok {
+			unschedSince = time.Time{}
+		} else if unschedSince.IsZero() {
+			unschedSince = time.Now()
+		} else if time.Since(unschedSince) >= UnschedulableWait {
+			return "", msg
+		}
 		ctx, cancel := ctxT(30 * time.Second)
 		pods, err := c.CS.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{LabelSelector: "job-name=" + job})
 		cancel()
 		if err == nil && len(pods.Items) > 0 {
 			p := pods.Items[0]
 			if p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed {
-				return ""
+				return "", ""
 			}
 			for _, s := range p.Status.InitContainerStatuses {
 				if s.Name == container && s.State.Running != nil {
-					return p.Name
+					return p.Name, ""
 				}
 			}
 		}
-		time.Sleep(time.Second)
+		time.Sleep(WaitPoll / 3)
 	}
-	return ""
+	return "", ""
 }
 
 // StageInputs hands a tar to a Job's waiting receiver init container: it is unpacked into
 // stageDir and stageDir/.ready is created, which ends the receiver's wait (014 R4). Inputs too
 // large for a ConfigMap (a real repository's snapshot) travel this way.
 func (c *Client) StageInputs(ns, job, container, stageDir string, tar []byte, timeout time.Duration) error {
-	pod := c.ReceiverReady(ns, job, container, timeout)
+	pod, unsched := c.receiverReady(ns, job, container, timeout)
+	if unsched != "" {
+		return &UnschedulableError{Reason: unsched}
+	}
 	if pod == "" {
 		return fmt.Errorf("stage %s/%s: receiver %q never became ready", ns, job, container)
 	}

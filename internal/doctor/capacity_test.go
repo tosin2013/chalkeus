@@ -138,3 +138,16 @@ func TestCapacityUnreadableWarns(t *testing.T) {
 		t.Fatal(r.Rows)
 	}
 }
+
+// CodeRabbit, PR #367: the pass message names the node the largest role fits, not the node with
+// the most CPU; an unreadable quota list makes a passing check a warning (FR-009).
+func TestCapacityPassNamesTheFittingNode(t *testing.T) {
+	l := fakeLister{lists: map[string][]map[string]any{"nodes": {node("cpu-heavy", "8", "1Gi"), node("roomy", "4", "8Gi")}}}
+	if c := Check(l, false, "", nil, roles("4", "4Gi")); c.Result != "pass" || c.Have.Node != "roomy" || !strings.Contains(c.Message, "node roomy has") {
+		t.Fatalf("%+v", c)
+	}
+	l.err = map[string]error{"resourcequotas": errors.New(`resourcequotas is forbidden: User "x" cannot list`)}
+	if c := Check(l, false, "", nil, roles("4", "4Gi")); c.Result != "warn" || !strings.Contains(c.Message, "resourcequotas: forbidden") {
+		t.Fatalf("%+v", c)
+	}
+}

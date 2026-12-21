@@ -218,3 +218,15 @@ func TestRolesLine(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// CodeRabbit, PR #367: an equivalent quantity is not a raise.
+func TestRaisedQ(t *testing.T) {
+	for _, c := range []struct {
+		v, def string
+		want   bool
+	}{{"2000m", "2", false}, {"2048Mi", "2Gi", false}, {"2", "2", false}, {"", "2", false}, {"3", "2", true}, {"2500m", "2", true}, {"4Gi", "2Gi", true}} {
+		if got := raisedQ(c.v, c.def); got != c.want {
+			t.Errorf("raisedQ(%q, %q) = %v", c.v, c.def, got)
+		}
+	}
+}
