@@ -192,7 +192,8 @@ func localSliceRuns(root, self, target, item string) map[string]string {
 		state, _ := st["state"].(string)
 		reason, _ := st["reason"].(string)
 		ok := state == "succeeded"
-		if !ok && !(state == "failed" && reason == "AUDIT" && taskPRs(dir) > 0) {
+		auditOnly := state == "failed" && reason == "AUDIT" && taskPRs(dir) > 0
+		if !ok && !auditOnly {
 			continue
 		}
 		id := filepath.Base(dir)
