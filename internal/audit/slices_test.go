@@ -87,6 +87,28 @@ func TestSliceAU13(t *testing.T) {
 	if r := sliceAU13(alone, state(alone), "006", "US2"); r.Result != "pass" || !strings.Contains(r.Detail, "US1 merged@abc1234, evidence elsewhere") {
 		t.Fatalf("evidence elsewhere: %+v", r)
 	}
+	// 026 debrief F2: an earlier slice run that published its PR and failed only its own audit is
+	// named (marked), not "evidence elsewhere"; a run that failed before publishing is not.
+	f2 := t.TempDir()
+	setReason := func(d, reason string) {
+		st := state(d)
+		st["reason"] = reason
+		if err := evidence.WriteJSON(filepath.Join(d, "run.json"), st); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setReason(sliceRunDir(t, f2, "20990107T000000Z", "US1", "failed", false, nil, nil), "NOT_READY:ITEM_NO_HIDDEN_TESTS")
+	auditFailed := sliceRunDir(t, f2, "20990108T000000Z", "US1", "failed", false, []map[string]any{pr("task", "pilot/f/006-us1")}, nil)
+	setReason(auditFailed, "AUDIT")
+	us2f := sliceRunDir(t, f2, "20990109T000000Z", "US2", "succeeded", true, []map[string]any{pr("task", "pilot/g/006-us2")}, []string{"US1"})
+	if r := sliceAU13(us2f, state(us2f), "006", "US2"); r.Result != "pass" || !strings.Contains(r.Detail, "US1 merged@abc1234 (run 20990108T000000Z, its audit failed)") {
+		t.Fatalf("audit-failed earlier run: %+v", r)
+	}
+	// A later succeeded run of the same slice is preferred.
+	sliceRunDir(t, f2, "20990110T000000Z", "US1", "succeeded", false, []map[string]any{pr("task", "pilot/h/006-us1")}, nil)
+	if r := sliceAU13(us2f, state(us2f), "006", "US2"); !strings.Contains(r.Detail, "US1 merged@abc1234 (run 20990110T000000Z)") {
+		t.Fatalf("succeeded run preferred: %+v", r)
+	}
 	// A non-last slice with a status PR fails AU13 too.
 	early := sliceRunDir(t, t.TempDir(), "20990106T000000Z", "US1", "succeeded", false, []map[string]any{pr("status", "pilot/e/status-006")}, nil)
 	if r := sliceAU13(early, state(early), "006", "US1"); r.Result != "fail" {

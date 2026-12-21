@@ -6,8 +6,10 @@ Bump rationale: PATCH — a status change: 026 in-progress → verified (owner, 
   50/50; live item documcp 007 built as three slices (runs 20261214T202817Z, 20261215T050408Z,
   20261220T175839Z; documcp PRs #260, #261, #263, merged by the owner); the last run audits 13/13
   after `down`; debrief specs/026-slice-runs/roadmap-reviews/debrief-20261221T003442Z.md: PROCEED,
-  0 must-address (two owner questions, F2 and F3, do not block). No scope or dependency changed.
-Specs affected: 026
+  0 must-address. Owner resolutions (2026-12-20): F2, AU13 now names an earlier slice run that
+  published its PR and failed only its own audit; F3, 026's SC-008 live check is left to 058's first
+  live run (058's Notes). No scope or dependency changed.
+Specs affected: 026, 058
 Open questions added/resolved: none
 
 Prior: Version change: 2.3.0 → 2.4.0
@@ -4538,7 +4540,9 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 021, 004
 - **Governed by:** C-01, C-02, C-03, C-04, C-11, C-12, C-14
 - **Addresses:** docs/prd.md §4 step 4 (Route), F6, F7
-- **Notes:** Issue #363 (tracking issue). Owner direction 2026-12-20 (Tosin Akinosho, chat): humans and the agent plan locally,
+- **Notes:** Issue #363 (tracking issue). Its first live run also covers 026's SC-008 (a sliced
+  item from release to `verified` with GitHub actions only), not exercised live in 026 (026 debrief
+  F3, owner 2026-12-20). Owner direction 2026-12-20 (Tosin Akinosho, chat): humans and the agent plan locally,
   and merging the planning change is the release, because releasing each item by hand was the
   bottleneck against a single harness; an always-running loop then works through the ready items
   unless there is a blocker, scheduled so model budget is not burnt unless the model is

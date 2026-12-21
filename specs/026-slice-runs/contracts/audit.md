@@ -25,7 +25,9 @@ Passes when all of these hold:
 
 Earlier slice runs that aren't in this evidence root (built on another machine) are reported as
 `US1: merged on <rev>, evidence elsewhere`. That is not a failure, because the default branch is
-the authority (R3).
+the authority (R3). A local earlier slice run is named: `US1 merged@<rev> (run <id>)` for a run
+that succeeded, or `(run <id>, its audit failed)` for a run that published the slice's task PR and
+then failed only its own audit (added 2026-12-20, 026 debrief F2). A succeeded run is preferred.
 
 Detail example: `item=006 slice=US2 of 3 earlier=[US1 merged@ab12cd3] status_proposals=0`.
 

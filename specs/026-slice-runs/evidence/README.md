@@ -36,3 +36,6 @@ hidden-test output); this table is the safe summary.
   before its tests were merged) are kept on disk, not committed.
 - After `./chalkeus forge down` (2026-12-20, T01–T03 pass), `forge audit --run 20261220T175839Z` passed 13/13, AU07 included.
 - The US2 run's AU08 hit: its model-catalogue snapshot (`catalog.json`, from 052) then held the catalogue's address; fixed by e029cb3, and the US3 snapshot passes AU08. The US2 folder stays uncommitted.
+- Debrief follow-ups (owner, 2026-12-20): F2 resolved in code (AU13 names an earlier slice run that
+  published its PR and failed only its own audit, `internal/audit/slices.go`); F3 left to 058's first
+  live run, recorded in 058's Notes.
