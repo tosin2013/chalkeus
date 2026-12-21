@@ -302,9 +302,25 @@ type quotaHit struct {
 	role                                             CapRole
 }
 
-// quotaFail finds a ResourceQuota (limits.cpu, limits.memory) or LimitRange (container max) in a
-// pilot-* namespace that a role's limits exceed. Unreadable lists are skipped: the run-time
-// unschedulable stop backs them up (FR-009, FR-011).
+// roleNSPrefix is the namespace prefix each role's pods run in; a quota applies only to its role.
+var roleNSPrefix = map[string]string{"worker": "pilot-w-", "grader": "pilot-g-", "author": "pilot-a-"}
+
+// ownLimits are the quotas and limit ranges Chalkeus itself creates with each run's namespaces,
+// sized from the run's budget: a leftover from an older run never refuses a new one.
+var ownLimits = map[string]bool{"worker-quota": true, "worker-limits": true, "grader-quota": true, "grader-limits": true,
+	"publisher-quota": true, "publisher-limits": true}
+
+// applies reports whether a quota or limit range named name in namespace ns limits role r: it is
+// in the role's run namespaces and isn't one Chalkeus made itself.
+func applies(name, ns string, r CapRole) bool {
+	p := roleNSPrefix[r.Name]
+	return p != "" && strings.HasPrefix(ns, p) && !ownLimits[name]
+}
+
+// quotaFail finds a ResourceQuota (limits.cpu, limits.memory) or LimitRange (container max) that
+// an administrator put on a role's run namespaces (pilot-w-*, pilot-g-*, pilot-a-*) and that the
+// role's limits exceed. Unreadable lists are skipped: the run-time unschedulable stop backs them
+// up (FR-009, FR-011).
 func quotaFail(l Lister, roles []CapRole) *quotaHit {
 	check := func(kind, name, ns, field, allows string, r CapRole) *quotaHit {
 		if allows == "" {
@@ -326,11 +342,11 @@ func quotaFail(l Lister, roles []CapRole) *quotaHit {
 	if qs, err := l.List("", "resourcequotas", ""); err == nil {
 		for _, q := range qs {
 			md := mm(q["metadata"])
-			if !strings.HasPrefix(str(md["namespace"]), "pilot-") {
-				continue
-			}
 			hard := mm(mm(q["spec"])["hard"])
 			for _, r := range roles {
+				if !applies(str(md["name"]), str(md["namespace"]), r) {
+					continue
+				}
 				for _, f := range []string{"limits.cpu", "limits.memory"} {
 					if h := check("ResourceQuota", str(md["name"]), str(md["namespace"]), f, str(hard[f]), r); h != nil {
 						return h
@@ -342,15 +358,15 @@ func quotaFail(l Lister, roles []CapRole) *quotaHit {
 	if lrs, err := l.List("", "limitranges", ""); err == nil {
 		for _, lr := range lrs {
 			md := mm(lr["metadata"])
-			if !strings.HasPrefix(str(md["namespace"]), "pilot-") {
-				continue
-			}
 			for _, lim := range ll(mm(lr["spec"])["limits"]) {
 				if str(mm(lim)["type"]) != "Container" {
 					continue
 				}
 				mx := mm(mm(lim)["max"])
 				for _, r := range roles {
+					if !applies(str(md["name"]), str(md["namespace"]), r) {
+						continue
+					}
 					for f, k := range map[string]string{"max cpu": "cpu", "max memory": "memory"} {
 						if h := check("LimitRange", str(md["name"]), str(md["namespace"]), f, str(mx[k]), r); h != nil {
 							return h

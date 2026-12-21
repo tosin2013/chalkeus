@@ -107,6 +107,24 @@ func TestCapacityQuotaFail(t *testing.T) {
 	}
 }
 
+// Chalkeus's own quotas (publisher, a leftover worker namespace) and a quota on another role's
+// namespaces never refuse: only an administrator's quota on the role's run namespaces does.
+func TestCapacityIgnoresOwnAndOtherQuotas(t *testing.T) {
+	quota := func(name, ns string) map[string]any {
+		return map[string]any{"metadata": map[string]any{"name": name, "namespace": ns},
+			"spec": map[string]any{"hard": map[string]any{"limits.cpu": "1"}}}
+	}
+	l := fakeLister{lists: map[string][]map[string]any{"nodes": {node("n", "16", "64Gi")},
+		"resourcequotas": {quota("publisher-quota", "pilot-publish"), quota("worker-quota", "pilot-w-a-1"), quota("compute", "pilot-egress-a")}}}
+	if c := Check(l, false, "", nil, roles("4", "4Gi")); c.Fail() {
+		t.Fatalf("%+v", c)
+	}
+	l.lists["resourcequotas"] = append(l.lists["resourcequotas"], quota("compute", "pilot-w-a-1"))
+	if c := Check(l, false, "", nil, roles("4", "4Gi")); !c.Fail() || c.Role != "worker" {
+		t.Fatalf("an admin's quota on the worker's namespace must refuse: %+v", c)
+	}
+}
+
 func TestCapacityUnreadableWarns(t *testing.T) {
 	l := fakeLister{err: map[string]error{"nodes": errors.New(`nodes is forbidden: User "x" cannot list resource "nodes"`)}}
 	c := Check(l, false, "", nil, roles("2", "2Gi"))
