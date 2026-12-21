@@ -95,7 +95,9 @@ func (d Deps) RunAuthorChecks(ns, draftID string, imgs map[string]string) []Auth
 		defer d.C.DeleteNS(twin, false)
 		d.C.DeleteNS(twin, true)
 		ready := false
-		if y, err := k8s.Render(filepath.Join(d.L.Manifests, "author-ns.yaml.tmpl"), map[string]string{"NS": twin, "DRAFT_ID": draftID}); err == nil && d.C.Apply(y) == nil {
+		// The probe pod takes the LimitRange defaults, so the author quota's size doesn't matter (030).
+		if y, err := k8s.Render(filepath.Join(d.L.Manifests, "author-ns.yaml.tmpl"), map[string]string{"NS": twin, "DRAFT_ID": draftID,
+			"AUTHOR_CPU": "2", "AUTHOR_MEMORY": "2Gi"}); err == nil && d.C.Apply(y) == nil {
 			if y, err := k8s.Render(filepath.Join(d.L.Manifests, "author-probe.yaml.tmpl"), map[string]string{"NS": twin, "TOOLS_IMAGE": imgs["tools"]}); err == nil && d.C.Apply(y) == nil {
 				ready = d.C.WaitPodReady(twin, "probe", 120*time.Second)
 			}
