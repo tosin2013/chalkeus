@@ -12,8 +12,11 @@ Bump rationale: MINOR — four new planned specs. 064: the laptop gate, GitHub s
   scope); 059 notes name Issue #313 (per-target spend cap; part 2 covers it with a target
   maximum and per-item budgets). Wording: 011's note says tosin2013/spec-status#65 shipped in
   spec-status v0.4.0 (`pkg/status`, closed 2026-11-22), so only the Chalkeus side remains
-  (Issue #44). No status, dependency or other scope changed.
-Specs affected: 011, 033, 059, 061, 062, 063, 064
+  (Issue #44). Tracking issues opened for items with none (owner, 2026-12-20) and linked from
+  each item's Notes: 019 Issue #353, 032 Issue #354, 039 Issue #355, 051 Issue #356,
+  052 Issue #357, 053 Issue #358, 054 Issue #359, 055 Issue #360, 056 Issue #361,
+  057 Issue #362, 058 Issue #363, 059 Issue #364. No status, dependency or other scope changed.
+Specs affected: 011, 019, 032, 033, 039, 051-059, 061, 062, 063, 064
 Open questions added/resolved: none
 Superseded draft of this revision (2.3.1, the 033 link alone):
 Bump rationale: PATCH — a link only: 033's notes now name Issue #307 (the baseline's test-command
@@ -2367,7 +2370,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 014
 - **Governed by:** C-04, C-12, C-14, C-15
 - **Spec dir:** specs/019-dev-mode/
-- **Notes:** Owner decision 2026-11-17: "a devmode option that is a flag to the project when
+- **Notes:** Issue #353 (tracking issue). Owner decision 2026-11-17: "a devmode option that is a flag to the project when
   developing".
 
 ### 020 — Model profiles and usage  [status: planned]
@@ -2948,7 +2951,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 026, 021
 - **Governed by:** C-01, C-04, C-12, C-14, C-16
 - **Spec dir:** specs/032-task-runs/
-- **Notes:** Added 2026-11-24 (owner). documcp's US1 slice (run 20261124T152325Z) timed out
+- **Notes:** Issue #354 (tracking issue). Added 2026-11-24 (owner). documcp's US1 slice (run 20261124T152325Z) timed out
   twice at the worker's 1,200 s deadline with no diff, log or usage kept (friction F15). The
   owner: split by task, automated like `forge step`, and cheaper in tokens because each attempt
   carries one task, not the slice. Relates to Q4 (granularity, decided per slice by 026) and Q12.
@@ -3220,7 +3223,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 030 (the per-attempt token design caps each attempt's deadline below the
   token's remaining life; 030's budgets set that deadline)
 - **Governed by:** C-03, C-07, C-12
-- **Notes:** Added 2026-11-26 (owner), while documcp's US2 waited for the owner's OpenCode Go
+- **Notes:** Issue #355 (tracking issue). Added 2026-11-26 (owner), while documcp's US2 waited for the owner's OpenCode Go
   weekly quota. The owner's OpenCode login to OpenAI is OAuth (`chatgpt-token-sharing`,
   scopes include `chatgpt.tokens.use.direct`); a test request to `openai/gpt-6.1-sol` through
   OpenCode on the host succeeded; the access token had about an hour left. Forge today mounts
@@ -4133,7 +4136,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   quality (C-16).
 - **Spec dir:** `specs/051-informed-retries`
 - **Governed by:** C-02, C-07, C-12, C-14, C-16
-- **Notes:** Owner decision 2026-12-14, from documcp 007 US1 run 20261214T165152Z: attempt 1
+- **Notes:** Issue #356 (tracking issue). Owner decision 2026-12-14, from documcp 007 US1 run 20261214T165152Z: attempt 1
   ($1.64, 34 min) passed 92 of 93 suites and failed on one test it wrote itself (a child
   process killed, most likely by a timeout too short for the grader's 2 CPUs); forge
   recommended a retry, but attempt 2 would have started from the same prompt. The owner also
@@ -4203,7 +4206,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** none
 - **Spec dir:** `specs/052-model-profiles`
 - **Governed by:** C-02, C-07, C-12, C-14, C-16
-- **Notes:** Owner decision 2026-12-14, before documcp 007 US2: US1 passed on
+- **Notes:** Issue #357 (tracking issue). Owner decision 2026-12-14, before documcp 007 US2: US1 passed on
   `deepseek/deepseek-v4-pro` (run 20261214T202817Z, $1.52) after two failed attempts on the
   same model; the owner wants to try an OpenCode Go model for documcp without moving every
   target, and the private target must never get a free or contributor model. Split out of 020
@@ -4249,7 +4252,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   mutation score (attempts are still graded by the hidden tests alone).
 - **Depends on:** 041, 055
 - **Governed by:** C-12, C-14, C-16
-- **Notes:** **On hold (owner decision 2026-12-15):** not to be specced or built until 055
+- **Notes:** Issue #358 (tracking issue). **On hold (owner decision 2026-12-15):** not to be specced or built until 055
   reports; the entry records the idea only. From an outside review of Chalkeus's claims
   (2026-12-15): "the reference establishes
   that the test can distinguish the original implementation from a known solution; test completeness
@@ -4291,7 +4294,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   from the results (the owner edits `FORGE_MODELS`, C-07).
 - **Depends on:** 052, 041, 055
 - **Governed by:** C-04, C-12, C-14, C-16
-- **Notes:** **On hold (owner decision 2026-12-15):** not to be specced or built until 055
+- **Notes:** Issue #359 (tracking issue). **On hold (owner decision 2026-12-15):** not to be specced or built until 055
   reports; the entry records the idea only. From the same outside review (2026-12-15): "there is an important distinction between
   collecting historical results and running controlled experiments … a credible benchmark needs frozen
   repository snapshots, identical specifications, identical budgets, consistent environments,
@@ -4340,7 +4343,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   models (054); generalising beyond documcp and this owner.
 - **Depends on:** none
 - **Governed by:** C-12, C-16
-- **Notes:** From two outside reviews (2026-12-15). The second: "The next milestone should be an
+- **Notes:** Issue #360 (tracking issue). From two outside reviews (2026-12-15). The second: "The next milestone should be an
   experiment, not another feature … My biggest concern is that you are becoming an operator of the
   automation instead of a beneficiary of it." The owner set the win condition: fewer interactions
   with the harness, even with tests to prove, and OpenCode alone as the other arm. It withdrew its own "fast mode" proposal: hidden tests
@@ -4384,7 +4387,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   projects without CI (calibration only); fixing a project's slow tests.
 - **Depends on:** 041, 055
 - **Governed by:** C-02, C-03, C-04, C-14, C-16
-- **Notes:** **On hold (owner decision 2026-12-15):** not to be specced or built until 055
+- **Notes:** Issue #361 (tracking issue). **On hold (owner decision 2026-12-15):** not to be specced or built until 055
   reports; it is the first entry of 055's automation list. Evidence from documcp 007: US1's two
   attempts and planning change (documcp #259) and US2's `REFERENCE_BROKEN` (author prove,
   2026-12-15) failed on the same registry test with exit status `null`. A private copy of documcp
@@ -4426,7 +4429,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Spec dir:** specs/057-auto-reference
 - **Depends on:** 041, 052
 - **Governed by:** C-12, C-14, C-16
-- **Notes:** **Not on hold (owner decision 2026-12-17):** first held until 055 reports, then the
+- **Notes:** Issue #362 (tracking issue). **Not on hold (owner decision 2026-12-17):** first held until 055 reports, then the
   owner chose the same day to spec it now; 055 still measures whether references pay for
   themselves. **Motivating case, documcp 007 US3 (2026-12-17):** the reference took a separate
   session that could not commit, a pasted handoff report, the main session opening companion
@@ -4526,7 +4529,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 021, 004
 - **Governed by:** C-01, C-02, C-03, C-04, C-11, C-12, C-14
 - **Addresses:** docs/prd.md §4 step 4 (Route), F6, F7
-- **Notes:** Owner direction 2026-12-20 (Tosin Akinosho, chat): humans and the agent plan locally,
+- **Notes:** Issue #363 (tracking issue). Owner direction 2026-12-20 (Tosin Akinosho, chat): humans and the agent plan locally,
   and merging the planning change is the release, because releasing each item by hand was the
   bottleneck against a single harness; an always-running loop then works through the ready items
   unless there is a blocker, scheduled so model budget is not burnt unless the model is
@@ -4702,7 +4705,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   refused, unchanged); agents writing the lines themselves (they only recommend).
 - **Depends on:** none
 - **Spec dir:** specs/059-per-item-model
-- **Notes:** Issue #313 (a per-target spend cap; part 2, #350, gives the target a maximum
+- **Notes:** Issue #364 (tracking issue). Issue #313 (a per-target spend cap; part 2, #350, gives the target a maximum
   and lets an item raise its own budget up to it). Added 2026-12-20 (owner). specs/059-per-item-model is part 1 (model choice); later parts get their own specs. 058 reads these lines once it is built; 030 budgets stay the default. Open questions: (1) do limits live in the target profile
   only, or may the roadmap's constitution section set project-wide limits too? (2) the exact budget
   fields (spend, tokens, deadline, retries, worker size) and how they combine with 030's catalog
