@@ -2,7 +2,9 @@
 SYNC IMPACT REPORT
 ==================
 Version change: 2.3.0 → 2.4.0 (this revision)
-Bump rationale: MINOR — three new planned specs from open issues outside the roadmap (owner,
+Bump rationale: MINOR — four new planned specs. 064: the laptop gate, GitHub sync and reconcile
+  evaluate spec status with the spec-status library (Issue #44; split out of 011 by the owner,
+  2026-12-20, because the library shipped in v0.4.0). And three from open issues outside the roadmap (owner,
   2026-12-20, spec-status issues reconciliation, one PR): 061 a failed isolation check stops the
   attempt (Issue #309); 062 prepare refreshes the network plugin first, and a pod that never
   starts is not a toolchain failure (Issue #314); 063 the worker agent's grep tool works
@@ -11,7 +13,7 @@ Bump rationale: MINOR — three new planned specs from open issues outside the r
   maximum and per-item budgets). Wording: 011's note says tosin2013/spec-status#65 shipped in
   spec-status v0.4.0 (`pkg/status`, closed 2026-11-22), so only the Chalkeus side remains
   (Issue #44). No status, dependency or other scope changed.
-Specs affected: 011, 033, 059, 061, 062, 063
+Specs affected: 011, 033, 059, 061, 062, 063, 064
 Open questions added/resolved: none
 Superseded draft of this revision (2.3.1, the 033 link alone):
 Bump rationale: PATCH — a link only: 033's notes now name Issue #307 (the baseline's test-command
@@ -4777,6 +4779,24 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Notes:** Issue #312. Found 2026-12-09: documcp run 20261209T193754Z attempt 1, 6 of 6 grep
   calls failed; the attempt ended on the spend cap. Added 2026-12-20 from the spec-status issues
   reconciliation.
+
+### 064 — The laptop gate evaluates spec status in-process, with the spec-status library  [status: planned]
+
+- **Description:** The gate, the GitHub sync and the reconcile step run the `spec` CLI and parse
+  its JSON. spec-status has shipped its Go library (`github.com/tosin2013/spec-status/pkg/status`,
+  v0.4.0, tosin2013/spec-status#65), so the laptop pilot can evaluate the same report in-process,
+  with no binary to install.
+- **Outcome:** On the laptop, the gate, `forge github sync` and reconcile get the status report
+  from `status.Load` (the library at the version pinned in `pilot/pins.env`); a test shows the
+  library and the CLI give identical decisions on the fixture and the committed target
+  roadmaps; the CLI stays as a fallback. The grader keeps the CLI inside its isolated image.
+- **Scope (in):** a library implementation beside `ExecStatus` (`internal/gate`); the same source
+  for `internal/ghloop` sync and `internal/reconcile`; the module pinned to the same release as
+  the CLI; the equivalence test; `doctor` reporting which source is used; docs.
+- **Scope (out):** the cluster operator's use of the library (011); the grader's CLI.
+- **Depends on:** none
+- **Notes:** Issue #44. Split out of 011 by the owner (2026-12-20): the library exists, so the
+  laptop side need not wait for the operator. 011 keeps the operator part.
 
 ## Open Questions
 
