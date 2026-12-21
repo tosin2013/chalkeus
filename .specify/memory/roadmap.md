@@ -8,8 +8,10 @@ Bump rationale: MINOR — three new planned specs from open issues outside the r
   starts is not a toolchain failure (Issue #314); 063 the worker agent's grep tool works
   (Issue #312). Links: 033 notes name Issue #307 (the partial baseline time, already in 033's
   scope); 059 notes name Issue #313 (per-target spend cap; part 2 covers it with a target
-  maximum and per-item budgets). No status, dependency or other scope changed.
-Specs affected: 033, 059, 061, 062, 063
+  maximum and per-item budgets). Wording: 011's note says tosin2013/spec-status#65 shipped in
+  spec-status v0.4.0 (`pkg/status`, closed 2026-11-22), so only the Chalkeus side remains
+  (Issue #44). No status, dependency or other scope changed.
+Specs affected: 011, 033, 059, 061, 062, 063
 Open questions added/resolved: none
 Superseded draft of this revision (2.3.1, the 033 link alone):
 Bump rationale: PATCH — a link only: 033's notes now name Issue #307 (the baseline's test-command
@@ -1942,7 +1944,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   **spec-status library (owner decision 2026-11-18; Issue #44):** when 011 starts, the spec-status
   developers work on the Go library (tosin2013/spec-status#65) first, so the operator evaluates
   the gate in-process instead of running the `spec` CLI in a container; the CLI container image
-  is the fallback. Afterwards, `pilot doctor` and the CLI's gate move to the same library. The
+  is the fallback. #65 shipped in spec-status v0.4.0 (`pkg/status`); only the Chalkeus side
+  remains (Issue #44). Afterwards, `pilot doctor` and the CLI's gate move to the same library. The
   grader keeps the CLI inside its isolated image. The CLI and the library come from one pinned
   spec-status release and must give the same answer for the same roadmap (the audit relies on
   it). Cluster mode defaults
