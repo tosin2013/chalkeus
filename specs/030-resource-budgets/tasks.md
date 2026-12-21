@@ -127,14 +127,14 @@ message; `forge run` refuses to start.
 
 **Independent Test**: `docs/targets.md` has the catalog table, every key and floor, the capacity messages, and slow-vs-never-exits with the documcp example; the docs check passes.
 
-- [ ] T034 [US5] Add "Sizing a target" to `docs/targets.md`: catalog budgets per toolchain and role, each key with its floor (contracts/profile-keys.md), the capacity messages (contracts/capacity.md), deadline stops and what their evidence holds, and how to tell a slow test command from one that never exits (Jest in band on 2 CPUs; `--forceExit`; documcp)
-- [ ] T035 [P] [US5] Add `CAPACITY_INSUFFICIENT`, `CAPACITY_UNSCHEDULABLE` and the deadline-stop retry text to `docs/troubleshooting.md`
+- [X] T034 [US5] Add "Sizing a target" to `docs/targets.md`: catalog budgets per toolchain and role, each key with its floor (contracts/profile-keys.md), the capacity messages (contracts/capacity.md), deadline stops and what their evidence holds, and how to tell a slow test command from one that never exits (Jest in band on 2 CPUs; `--forceExit`; documcp)
+- [X] T035 [P] [US5] Add `CAPACITY_INSUFFICIENT`, `CAPACITY_UNSCHEDULABLE` and the deadline-stop retry text to `docs/troubleshooting.md`
 
 ---
 
 ## Phase 8: Polish
 
-- [ ] T036 Run `go vet ./... && go test ./...` and `python3 -m unittest discover pilot/images/tests`; fix what they find
+- [X] T036 Run `go vet ./... && go test ./...` and `python3 -m unittest discover pilot/images/tests`; fix what they find
 - [ ] T037 Run quickstart §1–§3 on the 025 integration harness and §4 live on documcp; record the evidence under `specs/030-resource-budgets/evidence/`
 
 ---

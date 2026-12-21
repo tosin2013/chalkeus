@@ -448,6 +448,65 @@ FORGE_GITHUB_ISSUES=off
 - **The target repository can't be this one or any target's companion.** The pilot refuses
   with `TARGET_IS_CANARY`.
 
+<a id="sizing-a-target"></a>
+### Sizing a target
+
+Each pod a run starts gets a budget of CPU, memory and time: the **worker** (the agent), the
+**grader** (the project's tests, the baseline and each attempt's grade), the **prefetch** (the
+install command, same size as the grader) and the **test author's** draft job. The toolchain
+catalog (`pilot/images/toolchains.json`) sets the default for each; for every catalog toolchain
+today (`node24`, `python3.13`, `go`, `jdk21-maven`) that is:
+
+| Role | CPU | Memory | Time |
+|---|---|---|---|
+| worker | 2 | 2Gi | 1,200 s per attempt (the agent stops 2 minutes before) |
+| grader and prefetch | 2 | 2Gi | 900 s per job; 600 s per test command |
+| test author | 2 | 2Gi | 1,200 s per draft job |
+
+A target profile may only **raise** these values; a lower or malformed value refuses the profile
+with `TARGET_INVALID`. The catalog value is each key's floor:
+
+| Key | Role | Unit |
+|---|---|---|
+| `FORGE_WORKER_CPU`, `FORGE_WORKER_MEMORY`, `FORGE_WORKER_DEADLINE_S` | worker | CPU (`2`, `3500m`), memory (`4Gi`), seconds |
+| `FORGE_GRADER_CPU`, `FORGE_GRADER_MEMORY`, `FORGE_GRADER_DEADLINE_S` | grader and prefetch | CPU, memory, seconds |
+| `FORGE_COMMAND_TIMEOUT_S` | each test command in the grader | seconds, at most the grader deadline |
+| `FORGE_AUTHOR_CPU`, `FORGE_AUTHOR_MEMORY`, `FORGE_AUTHOR_DEADLINE_S` | test author's draft job | CPU, memory, seconds |
+
+`FORGE_WORKER_DEADLINE_S` must be above 180 seconds (the agent's 2-minute stop plus a minute).
+`./chalkeus forge targets` lists the keys each target raises. The run's mode approval lists every
+role's budget, with a `*` on each raised value (or says the catalog budget is used); `run.json`
+records the budget, a resumed run keeps it, and audit row AU17 checks the run used the budget you
+approved. A draft check records its budget in `draft.json`.
+
+**Will it fit?** `./chalkeus forge doctor --target <name>` has a `== capacity` area: it compares the
+largest role's limits with what the cluster's nodes have free after Chalkeus's own pods, and with
+any ResourceQuota or LimitRange on the run namespaces. `forge run` and `forge author check` run
+the same check before they stage anything:
+
+```
+  FAIL CAPACITY_INSUFFICIENT: grader needs 4 CPU / 4Gi (FORGE_GRADER_CPU=4); this machine's cluster can give 3.5 CPU / 5.2Gi.
+       Give your container runtime more CPU (Docker Desktop: Settings → Resources), or lower FORGE_GRADER_CPU in targets/documcp.env (floor 2).
+```
+
+On a remote cluster the message names the largest schedulable node and suggests a larger node
+size; a quota names the quota. If doctor can't read the nodes it warns and the run goes on; a pod
+that can't then be scheduled for lack of CPU or memory stops the run after 2 minutes
+(`CAPACITY_UNSCHEDULABLE`), without counting an attempt or spending anything.
+
+**Deadline stops.** A worker that reaches its deadline keeps its change, log, tokens and cost as
+evidence; the attempt isn't graded, and the retry question says how far it got. A grader or
+prefetch job that reaches its deadline fails the grade (`grader_timeout`) or the preparation
+(`PREFETCH_FAILED`), and a test command that outlives `FORGE_COMMAND_TIMEOUT_S` is killed and
+counts as failed.
+
+**Slow, or never exits?** A test command that is merely slow on 2 CPUs finishes when given more
+time or CPU; one that never exits (an open handle, a watcher) times out at any budget. Run the
+command locally first: if it hangs after printing its summary, fix the command, not the budget.
+For example documcp's Jest suite runs in band (`--runInBand`) and, on 2 CPUs, needed both more
+time and `--forceExit` (Jest otherwise waits for handles the tests leave open). Raise
+`FORGE_GRADER_CPU` or `FORGE_COMMAND_TIMEOUT_S` only for a suite that does finish.
+
 ### Installs that build native code or download files
 
 The sandbox reaches only the registries in `FORGE_REGISTRY_HOSTS`, and the grader reaches
