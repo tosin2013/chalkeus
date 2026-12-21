@@ -115,8 +115,8 @@ func sliceAU13(d string, st map[string]any, item, sliceID string) evidence.Check
 	local := localSliceRuns(filepath.Dir(d), filepath.Base(d), tname, item)
 	var earlier []string
 	for _, e := range rd.Slice.Earlier {
-		if id, found := local[e]; found {
-			earlier = append(earlier, fmt.Sprintf("%s merged@%s (run %s)", e, rev, id))
+		if run, found := local[e]; found {
+			earlier = append(earlier, fmt.Sprintf("%s merged@%s (%s)", e, rev, run))
 		} else {
 			earlier = append(earlier, fmt.Sprintf("%s merged@%s, evidence elsewhere", e, rev))
 		}
@@ -175,18 +175,52 @@ func localSliceDirs(root, self, target, item string) []string {
 	return out
 }
 
-// localSliceRuns maps each slice id to its newest local run id that succeeded.
+// localSliceRuns maps each slice id to its newest local run that built and published the slice:
+// "run <id>" for a run that succeeded, else "run <id>, its audit failed" for a run that published
+// the slice's task PR and then failed only its own audit (the merged PR is still that run's work;
+// 026 debrief F2). A succeeded run is preferred over an audit-failed one.
 func localSliceRuns(root, self, target, item string) map[string]string {
-	out := map[string]string{}
+	type pick struct {
+		id string
+		ok bool
+	}
+	best := map[string]pick{}
 	for _, dir := range localSliceDirs(root, self, target, item) {
 		var st map[string]any
 		readJSON(filepath.Join(dir, "run.json"), &st)
-		id, _ := st["slice"].(string)
-		if state, _ := st["state"].(string); state == "succeeded" && filepath.Base(dir) > out[id] {
-			out[id] = filepath.Base(dir)
+		slice, _ := st["slice"].(string)
+		state, _ := st["state"].(string)
+		reason, _ := st["reason"].(string)
+		ok := state == "succeeded"
+		auditOnly := state == "failed" && reason == "AUDIT" && taskPRs(dir) > 0
+		if !ok && !auditOnly {
+			continue
+		}
+		id := filepath.Base(dir)
+		cur, seen := best[slice]
+		if !seen || (ok && !cur.ok) || (ok == cur.ok && id > cur.id) {
+			best[slice] = pick{id, ok}
+		}
+	}
+	out := map[string]string{}
+	for slice, p := range best {
+		if p.ok {
+			out[slice] = "run " + p.id
+		} else {
+			out[slice] = "run " + p.id + ", its audit failed"
 		}
 	}
 	return out
+}
+
+func taskPRs(d string) int {
+	n := 0
+	for _, p := range prsOf(d) {
+		if k := p["kind"]; k == "task" || k == nil {
+			n++
+		}
+	}
+	return n
 }
 
 // ItemView is `./chalkeus forge audit --target <t> --item NNN` (026, contracts/audit.md): one line per local
