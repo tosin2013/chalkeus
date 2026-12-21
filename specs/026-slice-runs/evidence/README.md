@@ -35,4 +35,4 @@ hidden-test output); this table is the safe summary.
   `20261214T154705Z` and `20261214T165152Z` back to planning) and US2 (four `ITEM_NO_HIDDEN_TESTS` refusals
   before its tests were merged) are kept on disk, not committed.
 - After `./chalkeus forge down` (2026-12-20, T01–T03 pass), `forge audit --run 20261220T175839Z` passed 13/13, AU07 included.
-- Open finding: the US2 run's AU08 hit on `catalog.json` (not yet examined).
+- The US2 run's AU08 hit: its model-catalogue snapshot (`catalog.json`, from 052) then held the catalogue's address; fixed by e029cb3, and the US3 snapshot passes AU08. The US2 folder stays uncommitted.
