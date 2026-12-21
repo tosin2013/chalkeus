@@ -1,7 +1,16 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 2.3.0 → 2.4.0 (this revision)
+Version change: 2.4.0 → 2.4.1 (this revision)
+Bump rationale: PATCH — a status change: 026 in-progress → verified (owner, 2026-12-20). Tasks
+  50/50; live item documcp 007 built as three slices (runs 20261214T202817Z, 20261215T050408Z,
+  20261220T175839Z; documcp PRs #260, #261, #263, merged by the owner); the last run audits 13/13
+  after `down`; debrief specs/026-slice-runs/roadmap-reviews/debrief-20261221T003442Z.md: PROCEED,
+  0 must-address (two owner questions, F2 and F3, do not block). No scope or dependency changed.
+Specs affected: 026
+Open questions added/resolved: none
+
+Prior: Version change: 2.3.0 → 2.4.0
 Bump rationale: MINOR — four new planned specs. 064: the laptop gate, GitHub sync and reconcile
   evaluate spec status with the spec-status library (Issue #44; split out of 011 by the owner,
   2026-12-20, because the library shipped in v0.4.0). And three from open issues outside the roadmap (owner,
@@ -2635,7 +2644,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
     after its item is verified; the status-change commit says why it failed without a git
     identity; the 024 docs match the output.
 
-### 026 — Slice runs  [status: in-progress]
+### 026 — Slice runs  [status: verified]
 
 - **Description:** Let a run build one slice of a roadmap item (one user-story phase of its
   approved `tasks.md`) instead of the whole item. The roadmap item stays the unit that is
@@ -5006,4 +5015,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.4.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.4.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
