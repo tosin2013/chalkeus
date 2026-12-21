@@ -1,7 +1,32 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 2.2.0 → 2.3.0 (this revision)
+Version change: 2.3.0 → 2.4.0 (this revision)
+Bump rationale: MINOR — four new planned specs. 064: the laptop gate, GitHub sync and reconcile
+  evaluate spec status with the spec-status library (Issue #44; split out of 011 by the owner,
+  2026-12-20, because the library shipped in v0.4.0). And three from open issues outside the roadmap (owner,
+  2026-12-20, spec-status issues reconciliation, one PR): 061 a failed isolation check stops the
+  attempt (Issue #309); 062 prepare refreshes the network plugin first, and a pod that never
+  starts is not a toolchain failure (Issue #314); 063 the worker agent's grep tool works
+  (Issue #312). Links: 033 notes name Issue #307 (the partial baseline time, already in 033's
+  scope); 059 notes name Issue #313 (per-target spend cap; part 2 covers it with a target
+  maximum and per-item budgets). Wording: 011's note says tosin2013/spec-status#65 shipped in
+  spec-status v0.4.0 (`pkg/status`, closed 2026-11-22), so only the Chalkeus side remains
+  (Issue #44). Tracking issues opened for items with none (owner, 2026-12-20) and linked from
+  each item's Notes: 019 Issue #353, 032 Issue #354, 039 Issue #355, 051 Issue #356,
+  052 Issue #357, 053 Issue #358, 054 Issue #359, 055 Issue #360, 056 Issue #361,
+  057 Issue #362, 058 Issue #363, 059 Issue #364. No status, dependency or other scope changed.
+Specs affected: 011, 019, 032, 033, 039, 051-059, 061, 062, 063, 064
+Open questions added/resolved: none
+Superseded draft of this revision (2.3.1, the 033 link alone):
+Bump rationale: PATCH — a link only: 033's notes now name Issue #307 (the baseline's test-command
+  time taken as a full run when the command stopped early, seen again on documcp 004's dependency
+  baseline, 2026-12-07); 033's scope already covers it. Owner decision 2026-12-20, spec-status
+  issues reconciliation. No status, scope or dependency changed.
+Specs affected: 033
+Open questions added/resolved: none
+
+Prior: Version change: 2.2.0 → 2.3.0
 Bump rationale: MINOR — a new planned spec (060): forge's approved status change also bumps the
   target roadmap's PATCH version, Last Amended date and Sync Impact Report (Issue #306). Added by
   the owner (2026-12-20) during the spec-status issues reconciliation; no other changes.
@@ -1924,7 +1949,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   **spec-status library (owner decision 2026-11-18; Issue #44):** when 011 starts, the spec-status
   developers work on the Go library (tosin2013/spec-status#65) first, so the operator evaluates
   the gate in-process instead of running the `spec` CLI in a container; the CLI container image
-  is the fallback. Afterwards, `pilot doctor` and the CLI's gate move to the same library. The
+  is the fallback. #65 shipped in spec-status v0.4.0 (`pkg/status`); only the Chalkeus side
+  remains (Issue #44). Afterwards, `pilot doctor` and the CLI's gate move to the same library. The
   grader keeps the CLI inside its isolated image. The CLI and the library come from one pinned
   spec-status release and must give the same answer for the same roadmap (the audit relies on
   it). Cluster mode defaults
@@ -2344,7 +2370,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 014
 - **Governed by:** C-04, C-12, C-14, C-15
 - **Spec dir:** specs/019-dev-mode/
-- **Notes:** Owner decision 2026-11-17: "a devmode option that is a flag to the project when
+- **Notes:** Issue #353 (tracking issue). Owner decision 2026-11-17: "a devmode option that is a flag to the project when
   developing".
 
 ### 020 — Model profiles and usage  [status: planned]
@@ -2925,7 +2951,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 026, 021
 - **Governed by:** C-01, C-04, C-12, C-14, C-16
 - **Spec dir:** specs/032-task-runs/
-- **Notes:** Added 2026-11-24 (owner). documcp's US1 slice (run 20261124T152325Z) timed out
+- **Notes:** Issue #354 (tracking issue). Added 2026-11-24 (owner). documcp's US1 slice (run 20261124T152325Z) timed out
   twice at the worker's 1,200 s deadline with no diff, log or usage kept (friction F15). The
   owner: split by task, automated like `forge step`, and cheaper in tokens because each attempt
   carries one task, not the slice. Relates to Q4 (granularity, decided per slice by 026) and Q12.
@@ -2975,7 +3001,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 026, 030
 - **Governed by:** C-01, C-04, C-12, C-16
 - **Spec dir:** specs/033-research-before-build/
-- **Notes:** Issue #280 (tracking issue). Added 2026-11-25 (owner). From documcp's US1 run 20261125T163307Z: attempt 1 used
+- **Notes:** Issue #280 (tracking issue). Issue #307 (the partial baseline time again, 2026-12-07,
+  documcp 004's dependency baseline). Added 2026-11-25 (owner). From documcp's US1 run 20261125T163307Z: attempt 1 used
   its whole 2,400 s deadline hunting Jest's leaked handles (task T003, "locate the suites that
   leave handles open") and edited `package-lock.json` outside the slice's allowed paths. A
   bigger budget (030) or one task per attempt (032) doesn't help when a task is research or the
@@ -3196,7 +3223,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 030 (the per-attempt token design caps each attempt's deadline below the
   token's remaining life; 030's budgets set that deadline)
 - **Governed by:** C-03, C-07, C-12
-- **Notes:** Added 2026-11-26 (owner), while documcp's US2 waited for the owner's OpenCode Go
+- **Notes:** Issue #355 (tracking issue). Added 2026-11-26 (owner), while documcp's US2 waited for the owner's OpenCode Go
   weekly quota. The owner's OpenCode login to OpenAI is OAuth (`chatgpt-token-sharing`,
   scopes include `chatgpt.tokens.use.direct`); a test request to `openai/gpt-6.1-sol` through
   OpenCode on the host succeeded; the access token had about an hour left. Forge today mounts
@@ -4109,7 +4136,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   quality (C-16).
 - **Spec dir:** `specs/051-informed-retries`
 - **Governed by:** C-02, C-07, C-12, C-14, C-16
-- **Notes:** Owner decision 2026-12-14, from documcp 007 US1 run 20261214T165152Z: attempt 1
+- **Notes:** Issue #356 (tracking issue). Owner decision 2026-12-14, from documcp 007 US1 run 20261214T165152Z: attempt 1
   ($1.64, 34 min) passed 92 of 93 suites and failed on one test it wrote itself (a child
   process killed, most likely by a timeout too short for the grader's 2 CPUs); forge
   recommended a retry, but attempt 2 would have started from the same prompt. The owner also
@@ -4179,7 +4206,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** none
 - **Spec dir:** `specs/052-model-profiles`
 - **Governed by:** C-02, C-07, C-12, C-14, C-16
-- **Notes:** Owner decision 2026-12-14, before documcp 007 US2: US1 passed on
+- **Notes:** Issue #357 (tracking issue). Owner decision 2026-12-14, before documcp 007 US2: US1 passed on
   `deepseek/deepseek-v4-pro` (run 20261214T202817Z, $1.52) after two failed attempts on the
   same model; the owner wants to try an OpenCode Go model for documcp without moving every
   target, and the private target must never get a free or contributor model. Split out of 020
@@ -4225,7 +4252,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   mutation score (attempts are still graded by the hidden tests alone).
 - **Depends on:** 041, 055
 - **Governed by:** C-12, C-14, C-16
-- **Notes:** **On hold (owner decision 2026-12-15):** not to be specced or built until 055
+- **Notes:** Issue #358 (tracking issue). **On hold (owner decision 2026-12-15):** not to be specced or built until 055
   reports; the entry records the idea only. From an outside review of Chalkeus's claims
   (2026-12-15): "the reference establishes
   that the test can distinguish the original implementation from a known solution; test completeness
@@ -4267,7 +4294,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   from the results (the owner edits `FORGE_MODELS`, C-07).
 - **Depends on:** 052, 041, 055
 - **Governed by:** C-04, C-12, C-14, C-16
-- **Notes:** **On hold (owner decision 2026-12-15):** not to be specced or built until 055
+- **Notes:** Issue #359 (tracking issue). **On hold (owner decision 2026-12-15):** not to be specced or built until 055
   reports; the entry records the idea only. From the same outside review (2026-12-15): "there is an important distinction between
   collecting historical results and running controlled experiments … a credible benchmark needs frozen
   repository snapshots, identical specifications, identical budgets, consistent environments,
@@ -4316,7 +4343,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   models (054); generalising beyond documcp and this owner.
 - **Depends on:** none
 - **Governed by:** C-12, C-16
-- **Notes:** From two outside reviews (2026-12-15). The second: "The next milestone should be an
+- **Notes:** Issue #360 (tracking issue). From two outside reviews (2026-12-15). The second: "The next milestone should be an
   experiment, not another feature … My biggest concern is that you are becoming an operator of the
   automation instead of a beneficiary of it." The owner set the win condition: fewer interactions
   with the harness, even with tests to prove, and OpenCode alone as the other arm. It withdrew its own "fast mode" proposal: hidden tests
@@ -4360,7 +4387,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   projects without CI (calibration only); fixing a project's slow tests.
 - **Depends on:** 041, 055
 - **Governed by:** C-02, C-03, C-04, C-14, C-16
-- **Notes:** **On hold (owner decision 2026-12-15):** not to be specced or built until 055
+- **Notes:** Issue #361 (tracking issue). **On hold (owner decision 2026-12-15):** not to be specced or built until 055
   reports; it is the first entry of 055's automation list. Evidence from documcp 007: US1's two
   attempts and planning change (documcp #259) and US2's `REFERENCE_BROKEN` (author prove,
   2026-12-15) failed on the same registry test with exit status `null`. A private copy of documcp
@@ -4402,7 +4429,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Spec dir:** specs/057-auto-reference
 - **Depends on:** 041, 052
 - **Governed by:** C-12, C-14, C-16
-- **Notes:** **Not on hold (owner decision 2026-12-17):** first held until 055 reports, then the
+- **Notes:** Issue #362 (tracking issue). **Not on hold (owner decision 2026-12-17):** first held until 055 reports, then the
   owner chose the same day to spec it now; 055 still measures whether references pay for
   themselves. **Motivating case, documcp 007 US3 (2026-12-17):** the reference took a separate
   session that could not commit, a pasted handoff report, the main session opening companion
@@ -4502,7 +4529,7 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 021, 004
 - **Governed by:** C-01, C-02, C-03, C-04, C-11, C-12, C-14
 - **Addresses:** docs/prd.md §4 step 4 (Route), F6, F7
-- **Notes:** Owner direction 2026-12-20 (Tosin Akinosho, chat): humans and the agent plan locally,
+- **Notes:** Issue #363 (tracking issue). Owner direction 2026-12-20 (Tosin Akinosho, chat): humans and the agent plan locally,
   and merging the planning change is the release, because releasing each item by hand was the
   bottleneck against a single harness; an always-running loop then works through the ready items
   unless there is a blocker, scheduled so model budget is not burnt unless the model is
@@ -4678,7 +4705,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   refused, unchanged); agents writing the lines themselves (they only recommend).
 - **Depends on:** none
 - **Spec dir:** specs/059-per-item-model
-- **Notes:** Added 2026-12-20 (owner). specs/059-per-item-model is part 1 (model choice); later parts get their own specs. 058 reads these lines once it is built; 030 budgets stay the default. Open questions: (1) do limits live in the target profile
+- **Notes:** Issue #364 (tracking issue). Issue #313 (a per-target spend cap; part 2, #350, gives the target a maximum
+  and lets an item raise its own budget up to it). Added 2026-12-20 (owner). specs/059-per-item-model is part 1 (model choice); later parts get their own specs. 058 reads these lines once it is built; 030 budgets stay the default. Open questions: (1) do limits live in the target profile
   only, or may the roadmap's constitution section set project-wide limits too? (2) the exact budget
   fields (spend, tokens, deadline, retries, worker size) and how they combine with 030's catalog
   sizing; (3) whether a per-item model choice also covers the reference build (057) and the
@@ -4701,6 +4729,77 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Notes:** Issue #306. Found 2026-12-07: run 20261207T160913Z's reconcile on documcp
   (`004: specced → verified`, commit f9e348b) changed only the heading, and documcp #243 had to
   repair the version. Added 2026-12-20 from the spec-status issues reconciliation.
+
+### 061 — A failed isolation check stops the attempt  [status: planned]
+
+- **Description:** When the live isolation checks before an attempt (P06, P07) fail, forge does
+  not start the worker; it pauses with a code and tells a leak apart from a check that couldn't
+  prove anything.
+- **Outcome:** A P06 or P07 failure before an attempt starts no worker and pauses with
+  `ISOLATION_CHECK_FAILED`, shown in the diagnosis. A leak (`github_via_proxy`, `direct` or the
+  twin's stand-in answered) stops the run; an inconclusive check (the control pod unreachable,
+  or `probe not ready`) retries the probe once, then pauses. `docs/troubleshooting.md` covers both.
+- **Scope (in):** gating the worker on P06/P07 (`internal/checks`); the two failure kinds in the
+  check detail; the one probe retry; the diagnosis line; the troubleshooting entry; tests.
+- **Scope (out):** changing what P06/P07 test; other isolation checks.
+- **Depends on:** none
+- **Notes:** Issue #309. Found 2026-12-08: documcp 006 run 20261208T030040Z printed
+  `FAIL P06 FR-009b`, then attempt 1 ran to its 2400 s deadline; the control pod couldn't reach
+  github.com (a flake, not a leak), and the diagnosis didn't mention it. 031 left this out
+  (its Notes). Added 2026-12-20 from the spec-status issues reconciliation.
+
+### 062 — Prepare refreshes the network plugin first, and a pod that never starts is not a toolchain failure  [status: planned]
+
+- **Description:** On a cluster whose Calico CNI token has expired, the toolchain probe in
+  prepare fails before any attempt and is reported as the image's fault. Forge should refresh
+  (or check) the token before prepare's first pod, and name an infrastructure cause when a pod
+  never starts.
+- **Outcome:** Prepare checks the CNI token and restarts calico-node when it has expired, before
+  its first pod, as attempts already do. A probe pod that never reaches Running (a sandbox or CNI
+  error in its events) is reported as an infrastructure cause with its event, not
+  `TOOLCHAIN_CONTRACT`, and does not send the operator back to planning.
+- **Scope (in):** the token check and refresh before prepare's pods; classifying a pod that never
+  started from its events; the diagnosis wording; `docs/troubleshooting.md#calico-token-expired`;
+  tests.
+- **Scope (out):** renewing the token in Calico itself; other network plugins.
+- **Depends on:** none
+- **Notes:** Issue #314. Found 2026-12-14: documcp run 20261214T151338Z (item 007 slice US1)
+  failed in prepare with `TOOLCHAIN_CONTRACT` (probe DeadlineExceeded) on the Mac kind cluster;
+  a calico-node restart fixed it. 031 added the refresh before each attempt (its Notes). Added
+  2026-12-20 from the spec-status issues reconciliation.
+
+### 063 — The worker agent's grep tool works  [status: planned]
+
+- **Description:** In the worker image, every call of the agent's grep tool fails with
+  `ripgrep execution failed`, so the agent falls back to slower tools and spends more.
+- **Outcome:** The agent's grep tool runs in the worker image under the worker's security
+  context, and an image check runs it once on a file in `/work/task`, so a broken tool fails the
+  image test instead of an attempt.
+- **Scope (in):** finding the cause (the `rg` binary missing, not on `PATH`, or blocked by the
+  security context); the fix in the worker image; the image check.
+- **Scope (out):** other agent tools; harness images other than OpenCode's (008).
+- **Depends on:** none
+- **Notes:** Issue #312. Found 2026-12-09: documcp run 20261209T193754Z attempt 1, 6 of 6 grep
+  calls failed; the attempt ended on the spend cap. Added 2026-12-20 from the spec-status issues
+  reconciliation.
+
+### 064 — The laptop gate evaluates spec status in-process, with the spec-status library  [status: planned]
+
+- **Description:** The gate, the GitHub sync and the reconcile step run the `spec` CLI and parse
+  its JSON. spec-status has shipped its Go library (`github.com/tosin2013/spec-status/pkg/status`,
+  v0.4.0, tosin2013/spec-status#65), so the laptop pilot can evaluate the same report in-process,
+  with no binary to install.
+- **Outcome:** On the laptop, the gate, `forge github sync` and reconcile get the status report
+  from `status.Load` (the library at the version pinned in `pilot/pins.env`); a test shows the
+  library and the CLI give identical decisions on the fixture and the committed target
+  roadmaps; the CLI stays as a fallback. The grader keeps the CLI inside its isolated image.
+- **Scope (in):** a library implementation beside `ExecStatus` (`internal/gate`); the same source
+  for `internal/ghloop` sync and `internal/reconcile`; the module pinned to the same release as
+  the CLI; the equivalence test; `doctor` reporting which source is used; docs.
+- **Scope (out):** the cluster operator's use of the library (011); the grader's CLI.
+- **Depends on:** none
+- **Notes:** Issue #44. Split out of 011 by the owner (2026-12-20): the library exists, so the
+  laptop side need not wait for the operator. 011 keeps the operator part.
 
 ## Open Questions
 
@@ -4907,4 +5006,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.3.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.4.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
