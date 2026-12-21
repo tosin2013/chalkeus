@@ -28,10 +28,11 @@ hidden-test output); this table is the safe summary.
 |---|---|---|---|---|---|
 | 20261214T202817Z | US1 | succeeded: attempt 1 passed G1–G5; 19/19 checks | documcp #260 (2026-12-14) | 11/11 | target default (before 052 recorded it) |
 | 20261215T050408Z | US2 | attempt 1 passed G1–G5; 19/19 checks; run ended `failed (AUDIT)`: AU08 flagged `catalog.json` | documcp #261 (2026-12-15) | 11/12 | `opencode-go/subq-savant-1.4-free` |
-| 20261220T175839Z | US3 (last) | succeeded: attempt 1 passed G1–G5; 19/19 checks; status change `specced → verified` applied on documcp (tree matched the graded tree) | documcp #263 (2026-12-20) | 12/12 before `down` | `opencode-go/subq-savant-1.4-free` |
+| 20261220T175839Z | US3 (last) | succeeded: attempt 1 passed G1–G5; 19/19 checks; status change `specced → verified` applied on documcp (tree matched the graded tree) | documcp #263 (2026-12-20) | 13/13 after `down` | `opencode-go/subq-savant-1.4-free` |
 
 - Slices were built in order and no status change was proposed before the last slice (AU13 on the US3 run).
 - Earlier attempts at US1 (`20261214T151338Z` TOOLCHAIN_CONTRACT, from an expired Calico token, Issue #314;
   `20261214T154705Z` and `20261214T165152Z` back to planning) and US2 (four `ITEM_NO_HIDDEN_TESTS` refusals
   before its tests were merged) are kept on disk, not committed.
-- Open: the US3 run's audit after `down` (AU07, teardown), which T048 asks for.
+- After `./chalkeus forge down` (2026-12-20, T01–T03 pass), `forge audit --run 20261220T175839Z` passed 13/13, AU07 included.
+- Open finding: the US2 run's AU08 hit on `catalog.json` (not yet examined).

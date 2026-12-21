@@ -221,7 +221,8 @@ Merge and status:
 - [X] T047 **Owner** Choose a live target item with 2+ stories of different risk. Prepare its tasks, `## Allowed paths (<id>)` where wanted, and its per-slice hidden tests (drafted by the test author or by hand, reviewed and merged by the owner).
   Chosen (owner, 2026-11-29): documcp 001 (`specs/001-v2-foundation`, three stories). US1 is merged (documcp PR #217, run `20261125T223435Z`); US2 and US3 remain. Open until their hidden tests are reviewed, merged and proven (041).
   Replaced (owner, 2026-12-14): documcp 007 (tool registry refactor; slices US1, US2, US3). Per-slice hidden tests drafted by the test author and merged by the owner on the companion (US1 #24–#27, US2 #29, US3 #32), with reference changes #30 (US2) and #33 (US3). Done 2026-12-20: every slice's tests merged and the US3 run passed readiness.
-- [ ] T048 Run the live item slice by slice on kind (quickstart §5), with the owner approving each mode and merging each PR. Put the evidence in `specs/026-slice-runs/evidence/`; the last run audits fully after `down`.
+- [X] T048 Run the live item slice by slice on kind (quickstart §5), with the owner approving each mode and merging each PR. Put the evidence in `specs/026-slice-runs/evidence/`; the last run audits fully after `down`.
+  Done 2026-12-20: documcp 007 US1 `20261214T202817Z`, US2 `20261215T050408Z`, US3 `20261220T175839Z` (PRs #260, #261, #263, all merged by the owner); the US3 run audits 13/13 after `down` (AU07 included). Safe summary in `specs/026-slice-runs/evidence/README.md`.
 - [ ] T049 [P] Run `speckit-roadmap-debrief` for 026, and propose the status change to the owner. The pilot never records `verified` by itself.
 
 ---
