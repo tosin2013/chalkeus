@@ -430,6 +430,9 @@ func (p *P) runTask(run *evidence.Run, task string, startN int) int {
 			att = worker.RunAttempt(wd, run, p.Cfg, p.Imgs, task, n, clone, base)
 			_ = os.RemoveAll(clone)
 			verbose.V(1, "attempt %s/%d: worker %v (%v) after %s", task, n, att["state"], att["reason"], time.Since(started).Round(time.Second))
+			if att["reason"] == worker.CapacityUnschedulable {
+				return p.capacityStop(run, "worker", att["unschedulable"])
+			}
 		}
 		if att["state"] == "collected" {
 			started := time.Now()
@@ -441,6 +444,9 @@ func (p *P) runTask(run *evidence.Run, task string, startN int) int {
 				g = grader.Grade(p.L, p.C, p.Runner, run, p.Imgs, task, n)
 			}
 			logGrade(task, n, g, time.Since(started))
+			if g["failure"] == grader.CapacityUnschedulable {
+				return p.capacityStop(run, "grader", g["unschedulable"])
+			}
 			att["result"] = g["result"]
 			if g["result"] == "pass" {
 				att["state"] = "passed"
@@ -945,4 +951,15 @@ func (p *P) DraftCapacity() (any, string) {
 		return c, c.Refusal()
 	}
 	return c, ""
+}
+
+// capacityStop stops a run whose pod could not be scheduled for lack of CPU or memory (030 US3,
+// contracts/capacity.md): event capacity_stop with the role, the scheduler's reason and the wait,
+// then CAPACITY_UNSCHEDULABLE. The caller records no attempt and no spend.
+func (p *P) capacityStop(run *evidence.Run, role string, reason any) int {
+	waited := int(k8s.UnschedulableWait.Seconds())
+	msg, _ := reason.(string)
+	_ = run.Event("capacity", nil, nil, "capacity_stop", fmt.Sprintf("%s pod waited %d s: %s", role, waited, msg))
+	p.say("stopped: CAPACITY_UNSCHEDULABLE: %s pod waited %d s: %s", role, waited, msg)
+	return p.fail(run, "CAPACITY_UNSCHEDULABLE")
 }

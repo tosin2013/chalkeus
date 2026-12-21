@@ -62,3 +62,19 @@ func TestConfirmModeHeadlessRecordsNone(t *testing.T) {
 		t.Fatalf("%v", last)
 	}
 }
+
+// 030 T030 (contracts/capacity.md): an unschedulable pod stops the run with CAPACITY_UNSCHEDULABLE
+// and a capacity_stop event naming the role, the wait and the scheduler's reason.
+func TestCapacityStop(t *testing.T) {
+	p, r, out := newP(t)
+	if code := p.capacityStop(r, "grader", "0/1 nodes are available: 1 Insufficient cpu."); code != ExitFail || r.State["state"] != "failed" || r.State["reason"] != "CAPACITY_UNSCHEDULABLE" {
+		t.Fatalf("%d %v %v", code, r.State["state"], r.State["reason"])
+	}
+	if !strings.Contains(out.String(), "stopped: CAPACITY_UNSCHEDULABLE: grader pod waited 120 s: 0/1 nodes are available: 1 Insufficient cpu.") {
+		t.Fatalf("%q", out.String())
+	}
+	ev, _ := r.Events()
+	if len(ev) == 0 || ev[0]["event"] != "capacity_stop" || ev[0]["detail"] != "grader pod waited 120 s: 0/1 nodes are available: 1 Insufficient cpu." {
+		t.Fatalf("%v", ev)
+	}
+}

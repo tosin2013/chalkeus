@@ -16,6 +16,7 @@ func TestFailure(t *testing.T) {
 		{"hard deadline with a frame", "DeadlineExceeded", "", "", true, spent, "deadline", ""},
 		{"spend cap", "Complete", "", "spend_cap", true, map[string]any{"stopped_by_cap": true}, "spend_cap", ""},
 		{"bad frame", "Complete", "frame_invalid", "", false, nil, "frame_invalid", ""},
+		{"pod never scheduled (030 US3): no spend, the run stops", "Unschedulable", "", "", false, nil, CapacityUnschedulable, ""},
 		{"collected for grading", "Complete", "", "", true, spent, "", ""},
 	} {
 		r, n := Failure(c.outcome, c.frameErr, c.reportErr, c.frame, c.spend)

@@ -275,10 +275,28 @@ func splitYAML(text string) []string {
 
 // ---------------------------------------------------------------- jobs, pods, logs
 
-// WaitJob returns Complete | Failed | DeadlineExceeded | Timeout, polling every 3 s.
+// UnschedulableWait is how long a job's pod may stay unschedulable for lack of CPU or memory before
+// WaitJob gives up with Unschedulable (030 FR-011: 2 minutes, not a profile key). WaitPoll is
+// WaitJob's polling interval. Both are variables only so tests can shorten them.
+var (
+	UnschedulableWait = 120 * time.Second
+	WaitPoll          = 3 * time.Second
+)
+
+// WaitJob returns Complete | Failed | DeadlineExceeded | Unschedulable | Timeout, polling every
+// WaitPoll. Unschedulable: the job's pod has stayed unschedulable for lack of CPU or memory for
+// UnschedulableWait (030 T029).
 func (c *Client) WaitJob(ns, name string, timeout time.Duration) string {
 	end := time.Now().Add(timeout)
+	var unschedSince time.Time
 	for time.Now().Before(end) {
+		if ok, _ := c.PodUnschedulable(ns, name); !ok {
+			unschedSince = time.Time{}
+		} else if unschedSince.IsZero() {
+			unschedSince = time.Now()
+		} else if time.Since(unschedSince) >= UnschedulableWait {
+			return "Unschedulable"
+		}
 		ctx, cancel := ctxT(30 * time.Second)
 		job, err := c.CS.BatchV1().Jobs(ns).Get(ctx, name, metav1.GetOptions{})
 		cancel()
@@ -298,9 +316,28 @@ func (c *Client) WaitJob(ns, name string, timeout time.Duration) string {
 				}
 			}
 		}
-		time.Sleep(3 * time.Second)
+		time.Sleep(WaitPoll)
 	}
 	return "Timeout"
+}
+
+// PodUnschedulable reports whether the job's first pod is unschedulable for lack of CPU or memory
+// (PodScheduled=False, reason Unschedulable, "Insufficient cpu" or "Insufficient memory" in the
+// scheduler's message), with that message.
+func (c *Client) PodUnschedulable(ns, job string) (bool, string) {
+	ctx, cancel := ctxT(30 * time.Second)
+	defer cancel()
+	pods, err := c.CS.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{LabelSelector: "job-name=" + job})
+	if err != nil || len(pods.Items) == 0 {
+		return false, ""
+	}
+	for _, cnd := range pods.Items[0].Status.Conditions {
+		if cnd.Type == corev1.PodScheduled && cnd.Status == corev1.ConditionFalse && cnd.Reason == corev1.PodReasonUnschedulable &&
+			(strings.Contains(cnd.Message, "Insufficient cpu") || strings.Contains(cnd.Message, "Insufficient memory")) {
+			return true, cnd.Message
+		}
+	}
+	return false, ""
 }
 
 // JobPod returns the name of the first pod of a job ("" if none).

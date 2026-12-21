@@ -444,6 +444,9 @@ func RunAttempt(d Deps, run *evidence.Run, cfg *config.Config, imgs map[string]s
 		outcome := d.Runner.Wait(h, time.Duration(lim.DeadlineS+90)*time.Second)
 		st := d.Runner.Status(h)
 		st["outcome"] = outcome
+		if outcome == runner.Unschedulable {
+			att["unschedulable"] = st["unschedulable"]
+		}
 		_ = evidence.WriteJSON(filepath.Join(adir, "job.json"), st)
 		log := d.Runner.Collect(h)
 		_ = os.WriteFile(filepath.Join(adir, "proxy-denials.log"), []byte(ProxyDenials(d.C, started, itemProxyNS(d.Item))), 0o644)
@@ -609,8 +612,14 @@ func anyStrings(xs []string) []any {
 // when the attempt is collected for grading, and an evidence note. A soft-deadline stop
 // (report error "deadline") keeps its change, log and usage as evidence but is never graded
 // (FR-016/017); a hard deadline without a result frame is noted "no_frame".
+// CapacityUnschedulable is the failure reason of a unit whose pod could not be scheduled for lack
+// of CPU or memory (030 US3), for the worker, grader and author alike.
+const CapacityUnschedulable = "capacity_unschedulable"
+
 func Failure(outcome, frameErr, reportErr string, hasFrame bool, spend map[string]any) (reason, note string) {
 	switch {
+	case outcome == runner.Unschedulable: // 030 US3: the pod never ran; the run stops, no attempt counts
+		return CapacityUnschedulable, ""
 	case outcome == "DeadlineExceeded" || outcome == "Timeout":
 		if !hasFrame {
 			return "deadline", "no_frame"

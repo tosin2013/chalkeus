@@ -126,6 +126,10 @@ func RunJob(ctx context.Context, je JobEnv, d *Draft, attempt int, prompt string
 		return fail("cancelled", nil)
 	case rec.Outcome = <-done:
 	}
+	if rec.Outcome == runner.Unschedulable { // 030 US3: the author pod never ran
+		msg, _ := je.Runner.Status(h)["unschedulable"].(string)
+		return fail("CAPACITY_UNSCHEDULABLE", fmt.Errorf("author pod waited %d s: %s", int(k8s.UnschedulableWait.Seconds()), msg))
+	}
 	files, ferr := frame.Decode(je.Runner.Collect(h), "report.json")
 	if files == nil {
 		return fail("no_result", fmt.Errorf("%s", ferr))

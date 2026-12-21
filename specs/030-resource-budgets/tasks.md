@@ -99,9 +99,9 @@ message; `forge run` refuses to start.
 
 **Independent Test**: quickstart §3.2.
 
-- [ ] T028 [P] [US3] Go test in `internal/runner/runner_test.go`: a pod with `PodScheduled=False`, reason `Unschedulable`, message containing `Insufficient cpu` for over 120 s → `Wait` returns `Unschedulable`; a pod scheduled after 30 s → normal outcome
-- [ ] T029 [US3] `internal/runner/runner.go` `Wait`: detect the unschedulable pod (120 s wait limit, not a profile key) and return `Unschedulable`
-- [ ] T030 [US3] Handle `Unschedulable` in `internal/worker/worker.go`, `internal/grader/`, the prefetch and `internal/author/`: delete the namespace, emit `capacity_stop` (role, pod reason, waited seconds), stop the run with `CAPACITY_UNSCHEDULABLE` and the contracts/capacity.md message; do not advance the attempt counter or record spend
+- [X] T028 [P] [US3] Go test in `internal/runner/runner_test.go`: a pod with `PodScheduled=False`, reason `Unschedulable`, message containing `Insufficient cpu` for over 120 s → `Wait` returns `Unschedulable`; a pod scheduled after 30 s → normal outcome Done: `TestWaitUnschedulable` with a fake clientset (also: an untolerated taint is not a capacity stop).
+- [X] T029 [US3] `internal/runner/runner.go` `Wait`: detect the unschedulable pod (120 s wait limit, not a profile key) and return `Unschedulable` Done: in `k8s.WaitJob` (`k8s.UnschedulableWait`, 120 s; `PodUnschedulable`), surfaced as `runner.Unschedulable`; `Status` records the scheduler's message.
+- [X] T030 [US3] Handle `Unschedulable` in `internal/worker/worker.go`, `internal/grader/`, the prefetch and `internal/author/`: delete the namespace, emit `capacity_stop` (role, pod reason, waited seconds), stop the run with `CAPACITY_UNSCHEDULABLE` and the contracts/capacity.md message; do not advance the attempt counter or record spend Done: worker (`worker.CapacityUnschedulable`, no frame so no spend), item grader and baseline, prefetch and the author job; `pipeline.capacityStop` emits `capacity_stop` and fails the run before the attempt is recorded. The worker's own namespace is deleted as before (`Runner.Delete`), the grading namespace by `fail`.
 
 **Checkpoint**: quickstart §3.2 passes.
 

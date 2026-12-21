@@ -228,7 +228,9 @@ func TestCheckAndSubmit(t *testing.T) {
 		t.Fatalf("a failed check can't be submitted: %v", err)
 	}
 	// 030 T027: a capacity fail refuses the check (exit 2) before anything is staged, and is recorded.
-	w.env.Capacity = func() (any, string) { return map[string]any{"result": "fail"}, "CAPACITY_INSUFFICIENT: grader needs 64 CPU" }
+	w.env.Capacity = func() (any, string) {
+		return map[string]any{"result": "fail"}, "CAPACITY_INSUFFICIENT: grader needs 64 CPU"
+	}
 	if d, err := draftAndCheck(t, w, "pass"); err == nil || !strings.Contains(err.Error(), "CAPACITY_INSUFFICIENT") || fmt.Sprint(d.Capacity) != "map[result:fail]" {
 		t.Fatalf("capacity fail: %v", err)
 	}

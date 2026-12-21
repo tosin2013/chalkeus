@@ -321,6 +321,12 @@ func (p *P) startItem(run *evidence.Run) int {
 	prepStart := time.Now()
 	err := p.prepareItem(run)
 	verbose.V(1, "prepare %s: snapshot, hidden-test overlay and grading namespace in %s", item, time.Since(prepStart).Round(time.Millisecond))
+	if err != nil { // 030 US3: the prefetch pod never ran
+		if _, rest, ok := strings.Cut(err.Error(), "CAPACITY_UNSCHEDULABLE: prefetch pod waited "); ok {
+			_, reason, _ := strings.Cut(rest, " s: ")
+			return p.capacityStop(run, "prefetch", reason)
+		}
+	}
 	if err != nil {
 		_ = run.Event("prepare", item, nil, "prepare_failed", clip(err.Error(), 300))
 		p.say("could not prepare item %s: %v", item, err)
@@ -342,6 +348,9 @@ func (p *P) startItem(run *evidence.Run) int {
 	bdir := filepath.Dir(mp)
 	start := time.Now()
 	g := grader.GradeItem(p.L, p.C, p.Runner, run, p.Imgs, item, 0, p.itemGrading(run), mp, bdir)
+	if g["failure"] == grader.CapacityUnschedulable { // 030 US3: the baseline's grader pod never ran
+		return p.capacityStop(run, "grader", g["unschedulable"])
+	}
 	verbose.V(1, "baseline %s: %v after %s", item, g["result"], time.Since(start).Round(time.Second))
 	dependency := manifestOf(run) != nil
 	if g["result"] != "pass" {

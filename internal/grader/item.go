@@ -58,6 +58,10 @@ const Deps = "/deps"
 
 // cacheBlock is the grading namespace's cache: the PVC and the one egress rule, for the prefetch
 // pod only, to the target's prefetch proxy. Graders keep the namespace's default deny.
+// CapacityUnschedulable is the grade failure of a grader pod that could not be scheduled for lack
+// of CPU or memory (030 US3); the run stops with CAPACITY_UNSCHEDULABLE.
+const CapacityUnschedulable = "capacity_unschedulable"
+
 func (g ItemGrading) cacheBlock() string {
 	if !g.Cache {
 		return ""
@@ -229,6 +233,11 @@ func GradeItem(l paths.Layout, c *k8s.Client, rn runner.Runner, run *evidence.Ru
 			return
 		}
 		outcome := rn.Wait(h, time.Duration(g.DeadlineS+60)*time.Second)
+		if outcome == runner.Unschedulable { // 030 US3: the grader pod never ran
+			fail(CapacityUnschedulable, nil)
+			report["unschedulable"] = rn.Status(h)["unschedulable"]
+			return
+		}
 		if outcome == "DeadlineExceeded" || outcome == "Timeout" {
 			fail("grader_timeout", nil)
 			return
@@ -352,6 +361,10 @@ func Prefetch(l paths.Layout, c *k8s.Client, rn runner.Runner, run *evidence.Run
 	}
 	outcome := rn.Wait(h, time.Duration(g.DeadlineS+60)*time.Second)
 	rec["outcome"] = outcome
+	if outcome == runner.Unschedulable { // 030 US3
+		msg, _ := rn.Status(h)["unschedulable"].(string)
+		return fmt.Errorf("CAPACITY_UNSCHEDULABLE: prefetch pod waited %d s: %s", int(k8s.UnschedulableWait.Seconds()), msg)
+	}
 	logs := rn.Collect(h)
 	if len(logs) > 2000 {
 		logs = logs[len(logs)-2000:]
