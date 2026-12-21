@@ -67,6 +67,7 @@ func authorCmd() *cobra.Command {
 			return err
 		}
 		e.Reference, e.LoadReference = p.AuthorReference, author.LoadReference // 041 US3
+		e.Capacity = p.DraftCapacity                                           // 030 T027
 		_, err = author.Check(context.Background(), e, item, p.AuthorBaseline)
 		return err
 	})

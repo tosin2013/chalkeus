@@ -37,6 +37,9 @@ type Env struct {
 	// Budget is the target's resolved budget (030 T022), recorded in draft.json when a check
 	// starts; nil records nothing (tests).
 	Budget any
+	// Capacity is the capacity check run when a check starts (030 T027): the result recorded in
+	// draft.json and, on a fail, the refusal (CAPACITY_INSUFFICIENT, exit 2). nil skips it.
+	Capacity func() (any, string)
 }
 
 func branchPrefix(item string) string { return "author/" + item + "-" }

@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/tosin2013/chalkeus/internal/doctor"
 	"github.com/tosin2013/chalkeus/internal/scm"
 	"github.com/tosin2013/chalkeus/internal/scm/hosts"
 	"io"
@@ -907,4 +908,41 @@ func deadlineNote(run *evidence.Run, task string, n int) string {
 			n, secs, sp["tokens"], sp["cost_usd"], changed)
 	}
 	return ""
+}
+
+// capacity is the capacity check (030 US2, contracts/capacity.md) for roles of budget b on the
+// run's cluster. With no cluster client (tests) it passes with nothing checked.
+func (p *P) capacity(b images.Budget, roles ...string) doctor.Capacity {
+	if p.C == nil {
+		return doctor.Capacity{Result: "pass", Cluster: "local", Message: "capacity: no cluster client"}
+	}
+	profile := ""
+	if !p.Target.Fixture {
+		profile = "targets/" + p.Target.Name + ".env"
+	}
+	return doctor.Check(p.C, true, profile, b.Raised, doctor.Roles(b, images.TargetFloors(p.L, p.Target), roles...))
+}
+
+// checkCapacity records the run's capacity check in run.json and as event capacity_checked, before
+// anything is staged (FR-010). A fail refuses the run.
+func (p *P) checkCapacity(run *evidence.Run) (doctor.Capacity, bool) {
+	c := p.capacity(p.runBudget(run), "worker", "grader")
+	var stored map[string]any
+	if j, err := json.Marshal(c); err == nil {
+		_ = json.Unmarshal(j, &stored)
+	}
+	run.State["capacity"] = stored
+	_ = run.Save()
+	_ = run.Event("prepare", nil, nil, "capacity_checked", c.Result+" "+c.Role)
+	return c, !c.Fail()
+}
+
+// DraftCapacity is `author check`'s capacity check (030 T027): the grader's role sizes the check.
+// It returns the result to record in draft.json and, on a fail, the refusal text.
+func (p *P) DraftCapacity() (any, string) {
+	c := p.capacity(images.TargetBudget(p.L, p.Target), "grader")
+	if c.Fail() {
+		return c, c.Refusal()
+	}
+	return c, ""
 }

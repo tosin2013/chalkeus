@@ -13,6 +13,7 @@ import (
 	"github.com/tosin2013/chalkeus/internal/cluster"
 	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/diagnose"
+	"github.com/tosin2013/chalkeus/internal/doctor"
 	"github.com/tosin2013/chalkeus/internal/evidence"
 	"github.com/tosin2013/chalkeus/internal/fixture"
 	"github.com/tosin2013/chalkeus/internal/grader"
@@ -141,6 +142,14 @@ func (p *P) RunItem(item, sliceID string) int {
 		_, _ = run.WriteSummary()
 		p.say("run %s refused (%s): item %s: %s", run.ID, code, item, why)
 		return ExitRefuse
+	}
+	if c, ok := p.checkCapacity(run); !ok { // 030 T027: before the mode, before anything is staged
+		_ = run.SetRunState("failed", doctor.CodeCapacityInsufficient)
+		_, _ = run.WriteSummary()
+		p.say("run %s refused: %s", run.ID, c.Refusal())
+		return ExitError
+	} else if c.Result == "warn" {
+		p.say("warning: %s", c.Message)
 	}
 
 	if p.issuesOn() { // 004: mirror the target's roadmap only when the profile opted in

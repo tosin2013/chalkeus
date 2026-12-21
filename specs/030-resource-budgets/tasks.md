@@ -84,10 +84,10 @@ removing them returns new runs to the floors.
 **Independent Test**: quickstart §3.1 — `FORGE_GRADER_CPU=64` on kind fails doctor with the local
 message; `forge run` refuses to start.
 
-- [ ] T024 [P] [US2] Go tests in `internal/doctor/capacity_test.go` with fake node/pod/quota/limitrange lists: pass with headroom; local fail message; remote fail message; quota fail naming the quota and namespace; unreadable nodes → warn (contracts/capacity.md, verbatim message shapes)
-- [ ] T025 [US2] Implement `capacity.Check(c *k8s.Client, kubeContext string, b budget.Budget) Result` in `internal/doctor/capacity.go`: largest role by limits vs the largest schedulable node's allocatable minus requests of Chalkeus's running pods; `ResourceQuota` `limits.cpu`/`limits.memory` and `LimitRange` max where readable; local when the context is `paths.Context`, else remote (research R3)
-- [ ] T026 [US2] Add the `== capacity` area to `internal/doctor/doctor.go` for `--target`
-- [ ] T027 [US2] Call `capacity.Check` before staging in `forge run` (`internal/pipeline/`) and `forge author check` (`internal/author/check.go`); a fail refuses with exit 2 and `CAPACITY_INSUFFICIENT`; record `capacity` in `run.json`/`draft.json` and event `capacity_checked`
+- [X] T024 [P] [US2] Go tests in `internal/doctor/capacity_test.go` with fake node/pod/quota/limitrange lists: pass with headroom; local fail message; remote fail message; quota fail naming the quota and namespace; unreadable nodes → warn (contracts/capacity.md, verbatim message shapes)
+- [X] T025 [US2] Implement `capacity.Check(c *k8s.Client, kubeContext string, b budget.Budget) Result` in `internal/doctor/capacity.go`: largest role by limits vs the largest schedulable node's allocatable minus requests of Chalkeus's running pods; `ResourceQuota` `limits.cpu`/`limits.memory` and `LimitRange` max where readable; local when the context is `paths.Context`, else remote (research R3) Done: `doctor.Check(l Lister, local, profile, raised, roles)` in `internal/doctor/capacity.go` (a `Lister` instead of `*k8s.Client`, so tests use fake lists; `k8s.Client` satisfies it).
+- [X] T026 [US2] Add the `== capacity` area to `internal/doctor/doctor.go` for `--target`
+- [X] T027 [US2] Call `capacity.Check` before staging in `forge run` (`internal/pipeline/`) and `forge author check` (`internal/author/check.go`); a fail refuses with exit 2 and `CAPACITY_INSUFFICIENT`; record `capacity` in `run.json`/`draft.json` and event `capacity_checked` Done: `forge run` refuses before the mode (exit 2), recording `run.json.capacity` and `capacity_checked`; `author check` via `author.Env.Capacity` (`pipeline.DraftCapacity`), recording `draft.json.capacity`.
 
 **Checkpoint**: quickstart §3.1 passes.
 

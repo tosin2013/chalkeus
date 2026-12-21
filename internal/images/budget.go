@@ -255,6 +255,14 @@ func TargetBudget(l paths.Layout, t config.Target) Budget {
 	return Resolve(tc, t.Toolchain, t)
 }
 
+// TargetFloors is the catalog's budget for a target's toolchain with no raises: what lowering a
+// raised key goes back to (the capacity check's "what to change" line).
+func TargetFloors(l paths.Layout, t config.Target) Budget {
+	cat, _ := LoadCatalog(l)
+	tc, _ := cat.For(t)
+	return Resolve(tc, t.Toolchain, config.Target{})
+}
+
 // Fixture is the budget of a fixture run (no target profile): the defaults.
 func Fixture() Budget {
 	w := DefaultWorker
