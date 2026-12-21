@@ -1,7 +1,15 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 2.2.0 → 2.3.0 (this revision)
+Version change: 2.3.0 → 2.3.1 (this revision)
+Bump rationale: PATCH — a link only: 033's notes now name Issue #307 (the baseline's test-command
+  time taken as a full run when the command stopped early, seen again on documcp 004's dependency
+  baseline, 2026-12-07); 033's scope already covers it. Owner decision 2026-12-20, spec-status
+  issues reconciliation. No status, scope or dependency changed.
+Specs affected: 033
+Open questions added/resolved: none
+
+Prior: Version change: 2.2.0 → 2.3.0
 Bump rationale: MINOR — a new planned spec (060): forge's approved status change also bumps the
   target roadmap's PATCH version, Last Amended date and Sync Impact Report (Issue #306). Added by
   the owner (2026-12-20) during the spec-status issues reconciliation; no other changes.
@@ -2975,7 +2983,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Depends on:** 026, 030
 - **Governed by:** C-01, C-04, C-12, C-16
 - **Spec dir:** specs/033-research-before-build/
-- **Notes:** Issue #280 (tracking issue). Added 2026-11-25 (owner). From documcp's US1 run 20261125T163307Z: attempt 1 used
+- **Notes:** Issue #280 (tracking issue). Issue #307 (the partial baseline time again, 2026-12-07,
+  documcp 004's dependency baseline). Added 2026-11-25 (owner). From documcp's US1 run 20261125T163307Z: attempt 1 used
   its whole 2,400 s deadline hunting Jest's leaked handles (task T003, "locate the suites that
   leave handles open") and edited `package-lock.json` outside the slice's allowed paths. A
   bigger budget (030) or one task per attempt (032) doesn't help when a task is research or the
@@ -4907,4 +4916,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.3.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.3.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
