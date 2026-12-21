@@ -3,6 +3,7 @@
 package worker
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -431,6 +432,12 @@ func RunAttempt(d Deps, run *evidence.Run, cfg *config.Config, imgs map[string]s
 		handle = &h
 		if d.Item != nil {
 			if err := stageInputs(d, idir, ns); err != nil {
+				var ue *k8s.UnschedulableError
+				if errors.As(err, &ue) { // 030 US3: the worker pod never started; no attempt counts
+					update("failed", CapacityUnschedulable)
+					att["unschedulable"] = ue.Reason
+					return
+				}
 				update("failed", "harness_error")
 				_ = run.Event("attempt", task, n, "attempt_error", trim(err))
 				return
@@ -444,6 +451,9 @@ func RunAttempt(d Deps, run *evidence.Run, cfg *config.Config, imgs map[string]s
 		outcome := d.Runner.Wait(h, time.Duration(lim.DeadlineS+90)*time.Second)
 		st := d.Runner.Status(h)
 		st["outcome"] = outcome
+		if outcome == runner.Unschedulable {
+			att["unschedulable"] = st["unschedulable"]
+		}
 		_ = evidence.WriteJSON(filepath.Join(adir, "job.json"), st)
 		log := d.Runner.Collect(h)
 		_ = os.WriteFile(filepath.Join(adir, "proxy-denials.log"), []byte(ProxyDenials(d.C, started, itemProxyNS(d.Item))), 0o644)
@@ -609,8 +619,14 @@ func anyStrings(xs []string) []any {
 // when the attempt is collected for grading, and an evidence note. A soft-deadline stop
 // (report error "deadline") keeps its change, log and usage as evidence but is never graded
 // (FR-016/017); a hard deadline without a result frame is noted "no_frame".
+// CapacityUnschedulable is the failure reason of a unit whose pod could not be scheduled for lack
+// of CPU or memory (030 US3), for the worker, grader and author alike.
+const CapacityUnschedulable = "capacity_unschedulable"
+
 func Failure(outcome, frameErr, reportErr string, hasFrame bool, spend map[string]any) (reason, note string) {
 	switch {
+	case outcome == runner.Unschedulable: // 030 US3: the pod never ran; the run stops, no attempt counts
+		return CapacityUnschedulable, ""
 	case outcome == "DeadlineExceeded" || outcome == "Timeout":
 		if !hasFrame {
 			return "deadline", "no_frame"

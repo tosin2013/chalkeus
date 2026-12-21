@@ -23,6 +23,7 @@ import (
 	"github.com/tosin2013/chalkeus/internal/fixture"
 	"github.com/tosin2013/chalkeus/internal/gate"
 	"github.com/tosin2013/chalkeus/internal/images"
+	"github.com/tosin2013/chalkeus/internal/k8s"
 	"github.com/tosin2013/chalkeus/internal/paths"
 	"github.com/tosin2013/chalkeus/internal/readiness"
 )
@@ -169,6 +170,15 @@ func runDoctor(cmd *cobra.Command, _ []string) error {
 					st, det := doctor.ImagePlatformsRow(source, node, infos)
 					r.Add("cluster", "image platforms", st, det)
 				}
+			}
+		}
+		if !t.Fixture { // 030 T026: can the cluster give the largest role its limits?
+			if kc, err := k8s.New(paths.Context); err != nil {
+				r.Add("capacity", "capacity", doctor.Warn, "could not check ("+err.Error()+"); a pod that can't be scheduled will stop the run after 2 minutes")
+			} else {
+				b := images.TargetBudget(l, t)
+				r.AddCapacity(doctor.Check(kc, true, "targets/"+t.Name+".env", b.Raised,
+					doctor.Roles(b, images.TargetFloors(l, t), "worker", "grader", "author")))
 			}
 		}
 	}

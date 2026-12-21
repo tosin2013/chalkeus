@@ -32,6 +32,8 @@ instead.
 | `open pilot PRs exist on …` | [Open pilot PR left over](#open-pilot-pr) |
 | `A's PR is not merged yet` | [Resume before merge](#resume-not-merged) |
 | An attempt fails with reason `deadline` or `spend_cap` | [Deadline or spend cap](#deadline-or-spend-cap) |
+| `CAPACITY_INSUFFICIENT` from `forge run`, `forge author check` or `forge doctor` | [Not enough capacity](#capacity-insufficient) |
+| `stopped: CAPACITY_UNSCHEDULABLE: <role> pod waited 120 s` | [A pod couldn't be scheduled](#capacity-unschedulable) |
 | The retry question recommends `back to planning`, or you want to end a run paused for a retry | [Diagnosis and back to planning](#diagnosis) |
 | An attempt's grade shows `fail (<reason>)` | [Attempt failure reasons](#attempt-failure-reasons) |
 | On a Mac, new pods don't start (`connection is unauthorized`; `P06` shows `probe not ready`) | [Pods don't start on a Mac](#calico-token-expired) |
@@ -311,7 +313,10 @@ Operators who pull the published images never see it.
   - **retry** when the cause looks temporary; for repeated `deadline` failures with nothing
     else in the diagnosis, try a faster model;
   - **raise the budget:** set `FORGE_WORKER_DEADLINE_S` higher in the target profile, then start
-    a new run (a run keeps the budget it started with);
+    a new run (a run keeps the budget it started with). If the grade timed out instead
+    (`grader_timeout`), or the project's tests take most of the attempt, raise
+    `FORGE_GRADER_DEADLINE_S`, `FORGE_COMMAND_TIMEOUT_S` or `FORGE_GRADER_CPU`, after checking the
+    test command exits on its own ([Sizing a target](targets.md#sizing-a-target));
   - **back to planning:** end the run with `./chalkeus forge approve --run <id> replan` (or
     `/approve replan` on the tracking issue), resolve the research or the environment change in
     planning, then start a new run.
@@ -601,6 +606,36 @@ These entries apply only with `FORGE_GITHUB_ISSUES=on` or `FORGE_GITHUB_APPROVAL
 ---
 
 ## Your own repositories (targets)
+
+<a id="capacity-insufficient"></a>
+### Not enough capacity: `CAPACITY_INSUFFICIENT`
+
+- **Symptom:** `forge run` or `forge author check` refuses before staging anything (exit 2), or
+  `forge doctor --target <name>` shows `FAIL CAPACITY_INSUFFICIENT` under `== capacity`. The
+  message names the role, what it needs, and what the cluster can give.
+- **Cause:** the target's budget (often raised in its profile, shown as `(KEY=value)`) is larger
+  than any node's free CPU or memory after Chalkeus's own pods, or a ResourceQuota or LimitRange
+  on the run namespaces allows less.
+- **Fix:** do what the message's second line says: give the container runtime more CPU or memory
+  (Docker Desktop: Settings → Resources), use a larger node, raise the quota, or lower the named
+  key in the target profile (never below its floor). See
+  [Sizing a target](targets.md#sizing-a-target).
+- **Confirm:** `./chalkeus forge doctor --target <name>` shows `PASS capacity`.
+- **Source:** `internal/doctor/capacity.go`.
+
+<a id="capacity-unschedulable"></a>
+### A pod couldn't be scheduled: `CAPACITY_UNSCHEDULABLE`
+
+- **Symptom:** a run prints `stopped: CAPACITY_UNSCHEDULABLE: <role> pod waited 120 s: 0/1 nodes
+  are available: 1 Insufficient cpu.` and ends `stopped(capacity)`; `events.jsonl` has a
+  `capacity_stop` event. No attempt is counted and nothing is spent.
+- **Cause:** the worker, grader, prefetch or author pod stayed unschedulable for lack of CPU or
+  memory for 2 minutes: the capacity check couldn't read the nodes, or other workloads took the
+  room after it passed.
+- **Fix:** free or add capacity, or lower the role's keys as the second line says, then start a
+  new run. `./chalkeus forge doctor --target <name>` shows what fits.
+- **Confirm:** the next run's pods start; doctor shows `PASS capacity`.
+- **Source:** `internal/k8s/k8s.go` (`WaitJob`), `internal/pipeline/pipeline.go` (`capacityStop`).
 
 <a id="item-not-ready"></a>
 ### Item not prepared: the run refuses with exit 10

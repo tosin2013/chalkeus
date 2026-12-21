@@ -275,10 +275,28 @@ func splitYAML(text string) []string {
 
 // ---------------------------------------------------------------- jobs, pods, logs
 
-// WaitJob returns Complete | Failed | DeadlineExceeded | Timeout, polling every 3 s.
+// UnschedulableWait is how long a job's pod may stay unschedulable for lack of CPU or memory before
+// WaitJob gives up with Unschedulable (030 FR-011: 2 minutes, not a profile key). WaitPoll is
+// WaitJob's polling interval. Both are variables only so tests can shorten them.
+var (
+	UnschedulableWait = 120 * time.Second
+	WaitPoll          = 3 * time.Second
+)
+
+// WaitJob returns Complete | Failed | DeadlineExceeded | Unschedulable | Timeout, polling every
+// WaitPoll. Unschedulable: the job's pod has stayed unschedulable for lack of CPU or memory for
+// UnschedulableWait (030 T029).
 func (c *Client) WaitJob(ns, name string, timeout time.Duration) string {
 	end := time.Now().Add(timeout)
+	var unschedSince time.Time
 	for time.Now().Before(end) {
+		if ok, _ := c.PodUnschedulable(ns, name); !ok {
+			unschedSince = time.Time{}
+		} else if unschedSince.IsZero() {
+			unschedSince = time.Now()
+		} else if time.Since(unschedSince) >= UnschedulableWait {
+			return "Unschedulable"
+		}
 		ctx, cancel := ctxT(30 * time.Second)
 		job, err := c.CS.BatchV1().Jobs(ns).Get(ctx, name, metav1.GetOptions{})
 		cancel()
@@ -298,9 +316,28 @@ func (c *Client) WaitJob(ns, name string, timeout time.Duration) string {
 				}
 			}
 		}
-		time.Sleep(3 * time.Second)
+		time.Sleep(WaitPoll)
 	}
 	return "Timeout"
+}
+
+// PodUnschedulable reports whether the job's first pod is unschedulable for lack of CPU or memory
+// (PodScheduled=False, reason Unschedulable, "Insufficient cpu" or "Insufficient memory" in the
+// scheduler's message), with that message.
+func (c *Client) PodUnschedulable(ns, job string) (bool, string) {
+	ctx, cancel := ctxT(30 * time.Second)
+	defer cancel()
+	pods, err := c.CS.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{LabelSelector: "job-name=" + job})
+	if err != nil || len(pods.Items) == 0 {
+		return false, ""
+	}
+	for _, cnd := range pods.Items[0].Status.Conditions {
+		if cnd.Type == corev1.PodScheduled && cnd.Status == corev1.ConditionFalse && cnd.Reason == corev1.PodReasonUnschedulable &&
+			(strings.Contains(cnd.Message, "Insufficient cpu") || strings.Contains(cnd.Message, "Insufficient memory")) {
+			return true, cnd.Message
+		}
+	}
+	return false, ""
 }
 
 // JobPod returns the name of the first pod of a job ("" if none).
@@ -744,32 +781,58 @@ func (c *Client) ExecStdin(ns, pod, container string, stdin io.Reader, timeout t
 // ReceiverReady waits until the Job's pod has its init container `container` running, and
 // returns the pod name ("" on timeout or if the pod ended first).
 func (c *Client) ReceiverReady(ns, job, container string, timeout time.Duration) string {
+	pod, _ := c.receiverReady(ns, job, container, timeout)
+	return pod
+}
+
+// UnschedulableError is StageInputs' error when the Job's pod stayed unschedulable for lack of CPU
+// or memory for UnschedulableWait before its receiver started (030 US3): the capacity stop.
+type UnschedulableError struct{ Reason string }
+
+func (e *UnschedulableError) Error() string {
+	return fmt.Sprintf("CAPACITY_UNSCHEDULABLE: pod waited %d s: %s", int(UnschedulableWait.Seconds()), e.Reason)
+}
+
+// receiverReady is ReceiverReady that also gives up, with the scheduler's reason, once the pod has
+// been unschedulable for lack of CPU or memory for UnschedulableWait.
+func (c *Client) receiverReady(ns, job, container string, timeout time.Duration) (string, string) {
 	end := time.Now().Add(timeout)
+	var unschedSince time.Time
 	for time.Now().Before(end) {
+		if ok, msg := c.PodUnschedulable(ns, job); !ok {
+			unschedSince = time.Time{}
+		} else if unschedSince.IsZero() {
+			unschedSince = time.Now()
+		} else if time.Since(unschedSince) >= UnschedulableWait {
+			return "", msg
+		}
 		ctx, cancel := ctxT(30 * time.Second)
 		pods, err := c.CS.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{LabelSelector: "job-name=" + job})
 		cancel()
 		if err == nil && len(pods.Items) > 0 {
 			p := pods.Items[0]
 			if p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed {
-				return ""
+				return "", ""
 			}
 			for _, s := range p.Status.InitContainerStatuses {
 				if s.Name == container && s.State.Running != nil {
-					return p.Name
+					return p.Name, ""
 				}
 			}
 		}
-		time.Sleep(time.Second)
+		time.Sleep(WaitPoll / 3)
 	}
-	return ""
+	return "", ""
 }
 
 // StageInputs hands a tar to a Job's waiting receiver init container: it is unpacked into
 // stageDir and stageDir/.ready is created, which ends the receiver's wait (014 R4). Inputs too
 // large for a ConfigMap (a real repository's snapshot) travel this way.
 func (c *Client) StageInputs(ns, job, container, stageDir string, tar []byte, timeout time.Duration) error {
-	pod := c.ReceiverReady(ns, job, container, timeout)
+	pod, unsched := c.receiverReady(ns, job, container, timeout)
+	if unsched != "" {
+		return &UnschedulableError{Reason: unsched}
+	}
 	if pod == "" {
 		return fmt.Errorf("stage %s/%s: receiver %q never became ready", ns, job, container)
 	}

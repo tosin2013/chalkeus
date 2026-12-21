@@ -67,6 +67,7 @@ func authorCmd() *cobra.Command {
 			return err
 		}
 		e.Reference, e.LoadReference = p.AuthorReference, author.LoadReference // 041 US3
+		e.Capacity = p.DraftCapacity                                           // 030 T027
 		_, err = author.Check(context.Background(), e, item, p.AuthorBaseline)
 		return err
 	})
@@ -263,7 +264,8 @@ func authorEnv(cmd *cobra.Command) (author.Env, string, error) {
 		return readiness.Check(d, t, item, 0, "")
 	}
 	return author.Env{Target: t, EvidenceRoot: l.EvidenceRoot(), BuildDir: l.Build, Ready: ready,
-		Identity: author.ResolveIdentity, OpenAuthorPRs: author.OpenAuthorPRs, Out: cmd.OutOrStdout()}, item, nil
+		Identity: author.ResolveIdentity, OpenAuthorPRs: author.OpenAuthorPRs, Out: cmd.OutOrStdout(),
+		Budget: images.TargetBudget(l, t)}, item, nil
 }
 
 // watchVerbosity is `author watch`'s diagnostics level: -vv unless -v or PILOT_VERBOSE says
@@ -304,9 +306,10 @@ func authorWatchEnv(e author.Env, p *pipeline.P) (author.WatchEnv, error) {
 		return author.WatchEnv{}, Exit(ExitError, "the test author's model config: %v", err)
 	}
 	ck := checks.Deps{L: p.L, C: p.C, Out: io.Discard}
+	ab := images.TargetBudget(p.L, e.Target).Author // 030 T021
 	je := author.JobEnv{Manifests: p.L.Manifests, Cluster: p.C, Runner: p.Runner, Images: p.Imgs,
 		Model: p.Cfg.AuthorModel(e.Target), SpendCap: p.Cfg.Get("PILOT_SPEND_CAP_USD"), TokenCap: p.Cfg.Get("PILOT_TOKEN_CAP"),
-		ModelFiles: authorFiles, Deadline: images.AuthorDeadline(e.Target), FreeModels: e.Target.FreeModels == "on",
+		ModelFiles: authorFiles, Deadline: ab.DeadlineS, CPU: ab.CPU, Memory: ab.Memory, FreeModels: e.Target.FreeModels == "on",
 		Checks: func(ns, draftID string) []author.AuthorCheck {
 			var out []author.AuthorCheck
 			for _, r := range ck.RunAuthorChecks(ns, draftID, p.Imgs) {
@@ -319,6 +322,7 @@ func authorWatchEnv(e author.Env, p *pipeline.P) (author.WatchEnv, error) {
 		slices = slice.CurrentOf
 	}
 	e.Reference, e.LoadReference = p.AuthorReference, author.LoadReference // 041 US3
+	e.Capacity = p.DraftCapacity                                           // 030 T027: automatic checks and author eval too
 	w := author.WatchEnv{Env: e, Baseline: p.AuthorBaseline, Status: targetStatus(e.Target), Slices: slices,
 		Job: func(ctx context.Context, d *author.Draft, attempt int, prompt string) author.JobRecord {
 			return author.RunJob(ctx, je, d, attempt, prompt)

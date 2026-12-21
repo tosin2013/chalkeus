@@ -13,6 +13,7 @@ import (
 	"github.com/tosin2013/chalkeus/internal/cluster"
 	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/diagnose"
+	"github.com/tosin2013/chalkeus/internal/doctor"
 	"github.com/tosin2013/chalkeus/internal/evidence"
 	"github.com/tosin2013/chalkeus/internal/fixture"
 	"github.com/tosin2013/chalkeus/internal/grader"
@@ -142,6 +143,14 @@ func (p *P) RunItem(item, sliceID string) int {
 		p.say("run %s refused (%s): item %s: %s", run.ID, code, item, why)
 		return ExitRefuse
 	}
+	if c, ok := p.checkCapacity(run); !ok { // 030 T027: before the mode, before anything is staged
+		_ = run.SetRunState("failed", doctor.CodeCapacityInsufficient)
+		_, _ = run.WriteSummary()
+		p.say("run %s refused: %s", run.ID, c.Refusal())
+		return ExitError
+	} else if c.Result == "warn" {
+		p.say("warning: %s", c.Message)
+	}
 
 	if p.issuesOn() { // 004: mirror the target's roadmap only when the profile opted in
 		l, err := p.loop()
@@ -205,8 +214,8 @@ func (p *P) modeExtra(run *evidence.Run) string {
 	if ml := modelLine(run); ml != "" { // 052
 		s += "\n  " + ml
 	}
-	if p.budget != nil { // 059 part 2 FR-005
-		s += "\n  " + p.budget.Line(p.Cfg.RetryLimit())
+	if p.budget != nil { // 059 part 2 FR-005; 030 FR-012: each role's budget
+		s += "\n  " + p.budget.Line(p.Cfg.RetryLimit()) + "\n  " + p.budget.RolesLine()
 	}
 	if p.freeModels(run) {
 		s += "\n  models: OpenCode's free models are allowed for this target (FORGE_ALLOW_FREE_MODELS=on)"
@@ -234,8 +243,8 @@ func (p *P) modeExtraGitHub(run *evidence.Run) string {
 	if ml := modelLine(run); ml != "" { // 052
 		s += "; " + ml
 	}
-	if p.budget != nil { // 059 part 2 FR-005
-		s += "; " + p.budget.Line(p.Cfg.RetryLimit())
+	if p.budget != nil { // 059 part 2 FR-005; 030 FR-012: each role's budget
+		s += "; " + p.budget.Line(p.Cfg.RetryLimit()) + "; " + p.budget.RolesLine()
 	}
 	if p.freeModels(run) {
 		s += "; free models allowed (FORGE_ALLOW_FREE_MODELS=on)"
@@ -312,6 +321,12 @@ func (p *P) startItem(run *evidence.Run) int {
 	prepStart := time.Now()
 	err := p.prepareItem(run)
 	verbose.V(1, "prepare %s: snapshot, hidden-test overlay and grading namespace in %s", item, time.Since(prepStart).Round(time.Millisecond))
+	if err != nil { // 030 US3: the prefetch pod never ran
+		if _, rest, ok := strings.Cut(err.Error(), "CAPACITY_UNSCHEDULABLE: prefetch pod waited "); ok {
+			_, reason, _ := strings.Cut(rest, " s: ")
+			return p.capacityStop(run, "prefetch", reason)
+		}
+	}
 	if err != nil {
 		_ = run.Event("prepare", item, nil, "prepare_failed", clip(err.Error(), 300))
 		p.say("could not prepare item %s: %v", item, err)
@@ -333,6 +348,9 @@ func (p *P) startItem(run *evidence.Run) int {
 	bdir := filepath.Dir(mp)
 	start := time.Now()
 	g := grader.GradeItem(p.L, p.C, p.Runner, run, p.Imgs, item, 0, p.itemGrading(run), mp, bdir)
+	if g["failure"] == grader.CapacityUnschedulable { // 030 US3: the baseline's grader pod never ran
+		return p.capacityStop(run, "grader", g["unschedulable"])
+	}
 	verbose.V(1, "baseline %s: %v after %s", item, g["result"], time.Since(start).Round(time.Second))
 	dependency := manifestOf(run) != nil
 	if g["result"] != "pass" {
@@ -706,24 +724,17 @@ func (p *P) workerItem(run *evidence.Run) *worker.Item {
 	}
 	return &worker.Item{Candidate: IsCandidate(run), FreeModels: p.freeModels(run), FixedPaths: fixed, Slice: sliceID, SlicePhases: phases, EarlierPhases: earlierPhases, TestPaths: p.Target.TestPaths, TestsMayChange: mayChange, SnapshotBundle: filepath.Join(p.itemDir(run), "snapshot.bundle"), SnapshotCommit: commit,
 		SpecDir: specDir, AllowedPaths: allowed, Toolchain: p.Target.Toolchain, TestCommand: p.Target.TestCommand,
-		CommandTimeout: p.commandTimeout(), InputLimit: p.inputLimit(),
+		CommandTimeout: p.commandTimeout(run), InputLimit: p.inputLimit(),
 		ProxyNS: proxyNS, ProxyURL: "http://proxy." + proxyNS + ".svc.cluster.local:8888",
 		ToolchainImage: image, ToolchainSpec: toolchainSpec(run), SetupScript: p.setupScript(run), HomeLimit: home}
 }
 
-// itemGrading is the run's grading setup (catalog defaults, raised by the profile).
+// itemGrading is the run's grading setup: the grader's part of the run's budget (030), which the
+// prefetch shares (FR-004).
 func (p *P) itemGrading(run *evidence.Run) grader.ItemGrading {
 	item, _ := run.State["item"].(string)
-	cpu, mem, deadline := "1", "1Gi", 600
-	if g := p.catalogEntry().Grader; g != nil {
-		cpu, mem, deadline = g.CPU, g.Memory, g.DeadlineS
-	}
-	if p.Target.GraderMemory != "" {
-		mem = p.Target.GraderMemory
-	}
-	if p.Target.GraderDeadlineS > 0 {
-		deadline = p.Target.GraderDeadlineS
-	}
+	g := p.graderRole(run)
+	cpu, mem, deadline := g.CPU, g.Memory, g.DeadlineS
 	ov, _ := os.ReadFile(filepath.Join(p.itemDir(run), "overlay.tar"))
 	var earlier [][]byte
 	for i := 0; ; i++ { // 026: earlier slices' overlays, written by prepareItem
@@ -748,11 +759,19 @@ func (p *P) itemGrading(run *evidence.Run) grader.ItemGrading {
 		PrefetchProxyNS: cluster.PrefetchProxyNS(p.Target.Name), Candidate: IsCandidate(run)}
 }
 
-func (p *P) commandTimeout() int {
-	if g := p.catalogEntry().Grader; g != nil && g.CommandTimeoutS > 0 {
-		return g.CommandTimeoutS
+// graderRole is the grader's budget for the run (030 Phase 3): the one stored in run.json, or for a
+// run recorded before Phase 3 (no grader role in its budget) the catalog's raised by the profile.
+func (p *P) graderRole(run *evidence.Run) images.Role {
+	if b := p.runBudget(run); b.HasGrader() {
+		return b.Grader
 	}
-	return 300
+	return images.Resolve(p.catalogEntry(), p.Target.Toolchain, p.Target).Grader
+}
+
+// commandTimeout is each test command's timeout in the grader, as the run's budget fixes it; the
+// worker's prompt states the same value.
+func (p *P) commandTimeout(run *evidence.Run) int {
+	return p.graderRole(run).CommandTimeoutS
 }
 
 // inputLimit sizes the staged-input emptyDir: twice the snapshot limit, for the change too.

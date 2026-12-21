@@ -34,7 +34,7 @@ func TestTargetsListsFixtureAndProfiles(t *testing.T) {
 	configDir(t, map[string]string{
 		"pysample": "PILOT_TARGET_REPO=me/pysample\nPILOT_TOOLCHAIN=python\nPILOT_TEST_COMMAND=python3 -m pytest -q\nPILOT_COMPANION_REPO=me/pysample-acceptance\nPILOT_REGISTRY_HOSTS=pypi.org,files.pythonhosted.org\n",
 		"broken":   "PILOT_TARGET_REPO=nope\n",
-		"java":     "PILOT_TARGET_REPO=me/j\nPILOT_TOOLCHAIN=jdk21-maven\nPILOT_TEST_COMMAND=mvn -B test\nPILOT_COMPANION_REPO=me/j-acceptance\n",
+		"java":     "PILOT_TARGET_REPO=me/j\nPILOT_TOOLCHAIN=jdk21-maven\nPILOT_TEST_COMMAND=mvn -B test\nPILOT_COMPANION_REPO=me/j-acceptance\nFORGE_GRADER_CPU=3\n",
 		"cobol":    "PILOT_TARGET_REPO=me/c\nPILOT_TOOLCHAIN=cobol\nPILOT_TEST_COMMAND=make test\nPILOT_COMPANION_REPO=me/c-acceptance\n",
 	})
 	code, out, errs := run("targets")
@@ -43,9 +43,10 @@ func TestTargetsListsFixtureAndProfiles(t *testing.T) {
 	}
 	for _, want := range []string{
 		"fixture\to/x-pilot-fixture@main\ttoolchain=python\t(forge.env)\n",
-		"pysample\tme/pysample@main\ttoolchain=python\tregistries=pypi.org,files.pythonhosted.org\tcompanion=me/pysample-acceptance\tlevel=minimal\n",
+		"pysample\tme/pysample@main\ttoolchain=python\tregistries=pypi.org,files.pythonhosted.org\tcompanion=me/pysample-acceptance\tlevel=minimal\traised=-\n",
 		"broken\tinvalid: TARGET_INVALID:",
 		"java\tme/j@main\ttoolchain=jdk21-maven\t", // a catalog toolchain with a locked image
+		"level=minimal\traised=FORGE_GRADER_CPU\n", // 030 T023: the raised budget keys
 		"cobol\tinvalid: TOOLCHAIN_UNAVAILABLE:",   // not in the catalog
 	} {
 		if !strings.Contains(out, want) {

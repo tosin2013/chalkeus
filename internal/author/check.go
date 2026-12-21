@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/tosin2013/chalkeus/internal/config"
 	"github.com/tosin2013/chalkeus/internal/evidence"
 	"github.com/tosin2013/chalkeus/internal/grader"
 	"github.com/tosin2013/chalkeus/internal/readiness"
@@ -23,6 +24,26 @@ func Check(ctx context.Context, e Env, item string, baseline Baseline) (*Draft, 
 	d, err := LoadDraft(Root(e.EvidenceRoot), "", e.Target.Name, item)
 	if err != nil {
 		return nil, err
+	}
+	if e.Budget != nil { // 030 T022: resolved at check start
+		d.Budget = e.Budget
+	}
+	if e.Capacity != nil { // 030 T027: before anything is staged
+		c, refusal := e.Capacity()
+		d.Capacity = c
+		result := "pass"
+		if refusal != "" {
+			result = "fail"
+		} else if m, _ := c.(interface{ Warned() bool }); m != nil && m.Warned() {
+			result = "warn"
+		}
+		_ = d.Event("capacity_checked", result)
+		_ = d.Save() // the budget and capacity of this check, even if a later step fails
+		if refusal != "" {
+			return d, &config.Error{Code: 2, Msg: refusal}
+		}
+	} else if e.Budget != nil {
+		_ = d.Save()
 	}
 	draftDir := filepath.Join(d.Workspace, "draft")
 	files, hash, err := DraftFiles(draftDir)

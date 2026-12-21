@@ -41,7 +41,7 @@ spec:
             - {name: NO_PROXY, value: ""}
             - {name: OPENCODE_DISABLE_FREE_MODELS, value: "${DISABLE_FREE_MODELS}"}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
-          resources: {requests: {cpu: 500m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
+          resources: {requests: {cpu: 500m, memory: 512Mi}, limits: {cpu: "${AUTHOR_CPU}", memory: ${AUTHOR_MEMORY}}}
           volumeMounts:
             - {name: inputs, mountPath: /in, readOnly: true}
             - {name: work, mountPath: /work}

@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/tosin2013/chalkeus/internal/evidence"
+	"github.com/tosin2013/chalkeus/internal/images"
 	"github.com/tosin2013/chalkeus/internal/pyrepr"
 )
 
@@ -80,4 +82,34 @@ func budgetAU16(d string) (evidence.CheckRow, bool) {
 	}
 	claim := fmt.Sprintf("every attempt ran with the run's budget ($%.2f, %d min per attempt), within the recorded maximums (%d attempts checked)", spend, deadline/60, checked)
 	return row("AU16", len(bad) == 0, claim, pyrepr.Strings(bad)), true
+}
+
+// budgetAU17 (030 T033): the roles' budget the run used (run.json budget) is the one the owner
+// approved in the mode (mode.budget_roles). Runs recorded before 030 Phase 6 have no budget_roles
+// in their mode and get no row, so their audit is unchanged.
+func budgetAU17(d string) (evidence.CheckRow, bool) {
+	var st map[string]any
+	if !readJSON(filepath.Join(d, "run.json"), &st) {
+		return evidence.CheckRow{}, false
+	}
+	state, _ := st["state"].(map[string]any)
+	if state == nil {
+		state = st
+	}
+	mode, _ := state["mode"].(map[string]any)
+	approved, _ := mode["budget_roles"].(string)
+	if approved == "" {
+		return evidence.CheckRow{}, false
+	}
+	var b images.Budget
+	raw, err := json.Marshal(state["budget"])
+	if err != nil || json.Unmarshal(raw, &b) != nil || b.Worker.DeadlineS == 0 {
+		return row("AU17", false, "the run used the roles' budget approved in its mode (030)", "run.json records no budget"), true
+	}
+	used := b.RolesLine()
+	var bad []string
+	if used != approved {
+		bad = append(bad, fmt.Sprintf("approved %q, recorded %q", approved, used))
+	}
+	return row("AU17", len(bad) == 0, "the run used the roles' budget approved in its mode (030)", pyrepr.Strings(bad)), true
 }
