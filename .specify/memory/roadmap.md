@@ -1,7 +1,17 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Version change: 2.3.0 → 2.3.1 (this revision)
+Version change: 2.3.0 → 2.4.0 (this revision)
+Bump rationale: MINOR — three new planned specs from open issues outside the roadmap (owner,
+  2026-12-20, spec-status issues reconciliation, one PR): 061 a failed isolation check stops the
+  attempt (Issue #309); 062 prepare refreshes the network plugin first, and a pod that never
+  starts is not a toolchain failure (Issue #314); 063 the worker agent's grep tool works
+  (Issue #312). Links: 033 notes name Issue #307 (the partial baseline time, already in 033's
+  scope); 059 notes name Issue #313 (per-target spend cap; part 2 covers it with a target
+  maximum and per-item budgets). No status, dependency or other scope changed.
+Specs affected: 033, 059, 061, 062, 063
+Open questions added/resolved: none
+Superseded draft of this revision (2.3.1, the 033 link alone):
 Bump rationale: PATCH — a link only: 033's notes now name Issue #307 (the baseline's test-command
   time taken as a full run when the command stopped early, seen again on documcp 004's dependency
   baseline, 2026-12-07); 033's scope already covers it. Owner decision 2026-12-20, spec-status
@@ -4687,7 +4697,8 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
   refused, unchanged); agents writing the lines themselves (they only recommend).
 - **Depends on:** none
 - **Spec dir:** specs/059-per-item-model
-- **Notes:** Added 2026-12-20 (owner). specs/059-per-item-model is part 1 (model choice); later parts get their own specs. 058 reads these lines once it is built; 030 budgets stay the default. Open questions: (1) do limits live in the target profile
+- **Notes:** Issue #313 (a per-target spend cap; part 2, #350, gives the target a maximum
+  and lets an item raise its own budget up to it). Added 2026-12-20 (owner). specs/059-per-item-model is part 1 (model choice); later parts get their own specs. 058 reads these lines once it is built; 030 budgets stay the default. Open questions: (1) do limits live in the target profile
   only, or may the roadmap's constitution section set project-wide limits too? (2) the exact budget
   fields (spend, tokens, deadline, retries, worker size) and how they combine with 030's catalog
   sizing; (3) whether a per-item model choice also covers the reference build (057) and the
@@ -4710,6 +4721,59 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 - **Notes:** Issue #306. Found 2026-12-07: run 20261207T160913Z's reconcile on documcp
   (`004: specced → verified`, commit f9e348b) changed only the heading, and documcp #243 had to
   repair the version. Added 2026-12-20 from the spec-status issues reconciliation.
+
+### 061 — A failed isolation check stops the attempt  [status: planned]
+
+- **Description:** When the live isolation checks before an attempt (P06, P07) fail, forge does
+  not start the worker; it pauses with a code and tells a leak apart from a check that couldn't
+  prove anything.
+- **Outcome:** A P06 or P07 failure before an attempt starts no worker and pauses with
+  `ISOLATION_CHECK_FAILED`, shown in the diagnosis. A leak (`github_via_proxy`, `direct` or the
+  twin's stand-in answered) stops the run; an inconclusive check (the control pod unreachable,
+  or `probe not ready`) retries the probe once, then pauses. `docs/troubleshooting.md` covers both.
+- **Scope (in):** gating the worker on P06/P07 (`internal/checks`); the two failure kinds in the
+  check detail; the one probe retry; the diagnosis line; the troubleshooting entry; tests.
+- **Scope (out):** changing what P06/P07 test; other isolation checks.
+- **Depends on:** none
+- **Notes:** Issue #309. Found 2026-12-08: documcp 006 run 20261208T030040Z printed
+  `FAIL P06 FR-009b`, then attempt 1 ran to its 2400 s deadline; the control pod couldn't reach
+  github.com (a flake, not a leak), and the diagnosis didn't mention it. 031 left this out
+  (its Notes). Added 2026-12-20 from the spec-status issues reconciliation.
+
+### 062 — Prepare refreshes the network plugin first, and a pod that never starts is not a toolchain failure  [status: planned]
+
+- **Description:** On a cluster whose Calico CNI token has expired, the toolchain probe in
+  prepare fails before any attempt and is reported as the image's fault. Forge should refresh
+  (or check) the token before prepare's first pod, and name an infrastructure cause when a pod
+  never starts.
+- **Outcome:** Prepare checks the CNI token and restarts calico-node when it has expired, before
+  its first pod, as attempts already do. A probe pod that never reaches Running (a sandbox or CNI
+  error in its events) is reported as an infrastructure cause with its event, not
+  `TOOLCHAIN_CONTRACT`, and does not send the operator back to planning.
+- **Scope (in):** the token check and refresh before prepare's pods; classifying a pod that never
+  started from its events; the diagnosis wording; `docs/troubleshooting.md#calico-token-expired`;
+  tests.
+- **Scope (out):** renewing the token in Calico itself; other network plugins.
+- **Depends on:** none
+- **Notes:** Issue #314. Found 2026-12-14: documcp run 20261214T151338Z (item 007 slice US1)
+  failed in prepare with `TOOLCHAIN_CONTRACT` (probe DeadlineExceeded) on the Mac kind cluster;
+  a calico-node restart fixed it. 031 added the refresh before each attempt (its Notes). Added
+  2026-12-20 from the spec-status issues reconciliation.
+
+### 063 — The worker agent's grep tool works  [status: planned]
+
+- **Description:** In the worker image, every call of the agent's grep tool fails with
+  `ripgrep execution failed`, so the agent falls back to slower tools and spends more.
+- **Outcome:** The agent's grep tool runs in the worker image under the worker's security
+  context, and an image check runs it once on a file in `/work/task`, so a broken tool fails the
+  image test instead of an attempt.
+- **Scope (in):** finding the cause (the `rg` binary missing, not on `PATH`, or blocked by the
+  security context); the fix in the worker image; the image check.
+- **Scope (out):** other agent tools; harness images other than OpenCode's (008).
+- **Depends on:** none
+- **Notes:** Issue #312. Found 2026-12-09: documcp run 20261209T193754Z attempt 1, 6 of 6 grep
+  calls failed; the attempt ended on the spend cap. Added 2026-12-20 from the spec-status issues
+  reconciliation.
 
 ## Open Questions
 
@@ -4916,4 +4980,4 @@ Status legend (lifecycle): **undecided** · **needs-info** · **planned** ·
 
 ---
 
-**Version**: 2.3.1 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
+**Version**: 2.4.0 | **Ratified**: 2026-11-13 | **Last Amended**: 2026-12-20
