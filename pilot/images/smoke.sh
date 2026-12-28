@@ -121,7 +121,19 @@ cp -r /src/. /work/ && cd /work
     install="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["install"])' "$sample/sample.json")"
     tests="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["test"])' "$sample/sample.json")"
     phase=install
-    if out="$(step online "$install" 2>&1)" && phase=tests && out="$(step offline "$tests" 2>&1)"; then
+    # The online install fetches from public registries, which rate-limit CI runners' shared IPs
+    # (Maven Central answers 429). Retry it, with a pause, only for a rate limit or 503.
+    online() {
+      local n out rc
+      for n in 1 2 3; do
+        out="$(step online "$install" 2>&1)" && { printf '%s' "$out"; return 0; }
+        rc=$?
+        printf '%s\n' "$out" | grep -qE '(status code: |HTTP )(429|503)|Too Many Requests' || { printf '%s' "$out"; return "$rc"; }
+        [ "$n" -lt 3 ] && sleep $((n * 30))
+      done
+      printf '%s' "$out"; return "$rc"
+    }
+    if out="$(online)" && phase=tests && out="$(step offline "$tests" 2>&1)"; then
       echo "  PASS toolchain $name offline sample: install online, tests offline with read-only deps"
     else # name the step, and show the first errors (Maven's last lines are only its help footer)
       echo "  FAIL toolchain $name offline sample, $phase step: $( { printf '%s\n' "$out" | grep -m8 -E 'ERROR|Error|error' || true; printf '%s\n' "$out" | tail -5; } )"; fail=1; fi

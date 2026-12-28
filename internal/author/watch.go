@@ -288,6 +288,13 @@ func (w WatchEnv) draft(ctx context.Context, item, specSHA string) (string, erro
 		d.Jobs = append(d.Jobs, rec)
 		_ = d.Save()
 		_ = d.Event("job", fmt.Sprintf("attempt=%d outcome=%s files=%d error=%s", n, rec.Outcome, rec.DraftFiles, rec.Error))
+		if strings.HasPrefix(rec.Error, "CAPACITY_UNSCHEDULABLE") { // 030 US3: the cluster can't fit the author; another attempt won't
+			d.WatchDecision = "stopped: " + rec.Error
+			_ = d.Save()
+			_ = d.Event("capacity_stop", rec.Error)
+			fmt.Fprintf(w.Out, "draft %s: stopped, %s; no PR\n", item, rec.Error)
+			return PassFailed, nil
+		}
 		if rec.Error == "cancelled" || ctx.Err() != nil {
 			d.WatchDecision = "stopped: the watcher was interrupted"
 			_ = d.Save()

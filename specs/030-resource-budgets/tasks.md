@@ -18,10 +18,10 @@ Phases run in order; each is one slice. Phase 2 is the MVP that unblocks documcp
 
 **Purpose**: one place that turns the catalog plus the profile into a per-role budget.
 
-- [ ] T001 Add `worker` and `author` blocks (`cpu`, `memory`, `deadline_s`) to the toolchain catalog type and to every entry in `pilot/images/toolchains.json` and `operatorDefaults` in `internal/images/toolchains.go`, with today's values: worker 2 / 2Gi / 1200, author 2 / 2Gi / 1200 (author uses `worker.Deadline` today, `internal/cli/author.go:219`) (worker fields done in Phase 2, defaults in `images.DefaultWorker`; author block with Phase 3)
-- [ ] T002 Create `internal/budget/budget.go`: `type Role struct{CPU, Memory string; DeadlineS, CommandTimeoutS, SoftMarginS int}`, `type Budget struct{Worker, Grader, Prefetch, Author Role; Raised []string; Source string}` matching data-model.md ("prefetch always equals grader's CPU, memory and job deadline"; `soft_margin_s` fixed at 120) (`images.Budget` with the worker role done in Phase 2, in `internal/images/budget.go` to avoid an import cycle; grader, prefetch and author roles with Phase 3)
-- [ ] T003 Implement `budget.Resolve(tc images.Toolchain, t config.Target) (Budget, error)` in `internal/budget/budget.go`: catalog values, raised by the profile; refuse a value below the floor with `TARGET_INVALID: <KEY> <value> is below the catalog's <floor> for <toolchain>`; refuse `FORGE_COMMAND_TIMEOUT_S` > resolved grader deadline; refuse `FORGE_WORKER_DEADLINE_S` ≤ 180 (contracts/profile-keys.md) (worker part done: `images.Resolve`, floors in `images.CheckTarget`; grader and author with Phase 3)
-- [ ] T004 [P] Unit tests in `internal/budget/budget_test.go`: defaults equal today's values; each raise applied and listed in `Raised`; below-floor, malformed and timeout>deadline refused; operator-supplied toolchain floors; prefetch mirrors grader (worker part done in `internal/images/budget_test.go`; the rest with Phase 3)
+- [X] T001 Add `worker` and `author` blocks (`cpu`, `memory`, `deadline_s`) to the toolchain catalog type and to every entry in `pilot/images/toolchains.json` and `operatorDefaults` in `internal/images/toolchains.go`, with today's values: worker 2 / 2Gi / 1200, author 2 / 2Gi / 1200 (author uses `worker.Deadline` today, `internal/cli/author.go:219`) (worker fields done in Phase 2, defaults in `images.DefaultWorker`; author block with Phase 3) Done (Phase 3): every catalog entry and `operatorDefaults` carry `worker` cpu/memory/deadline_s and an `author` block.
+- [X] T002 Create `internal/budget/budget.go`: `type Role struct{CPU, Memory string; DeadlineS, CommandTimeoutS, SoftMarginS int}`, `type Budget struct{Worker, Grader, Prefetch, Author Role; Raised []string; Source string}` matching data-model.md ("prefetch always equals grader's CPU, memory and job deadline"; `soft_margin_s` fixed at 120) (`images.Budget` with the worker role done in Phase 2, in `internal/images/budget.go` to avoid an import cycle; grader, prefetch and author roles with Phase 3) Done (Phase 3): `images.Budget` gains `Grader`, `Prefetch`, `Author` (kept in `internal/images/budget.go`, as the worker part, to avoid an import cycle).
+- [X] T003 Implement `budget.Resolve(tc images.Toolchain, t config.Target) (Budget, error)` in `internal/budget/budget.go`: catalog values, raised by the profile; refuse a value below the floor with `TARGET_INVALID: <KEY> <value> is below the catalog's <floor> for <toolchain>`; refuse `FORGE_COMMAND_TIMEOUT_S` > resolved grader deadline; refuse `FORGE_WORKER_DEADLINE_S` ≤ 180 (contracts/profile-keys.md) (worker part done: `images.Resolve`, floors in `images.CheckTarget`; grader and author with Phase 3) Done (Phase 3): `images.Resolve` covers every role; floors, the timeout-vs-deadline rule and the worker margin rule in `images.CheckTarget`.
+- [X] T004 [P] Unit tests in `internal/budget/budget_test.go`: defaults equal today's values; each raise applied and listed in `Raised`; below-floor, malformed and timeout>deadline refused; operator-supplied toolchain floors; prefetch mirrors grader (worker part done in `internal/images/budget_test.go`; the rest with Phase 3) Done (Phase 3): `TestResolveGraderAndAuthorBudget`, `TestCheckTargetGraderAndAuthorFloors`.
 - [x] T005 Write the resolved budget to `run.json` (`budget`) at run start, before the mode approval, and read it back on resume instead of re-resolving (FR-006), in `internal/pipeline/item.go` and `internal/evidence/`; emit event `budget_resolved` (data-model.md "Events")
 - [x] T006 [P] Test in `internal/pipeline/item_test.go`: a resumed run whose profile lost its raises keeps the budget from `run.json`
 
@@ -66,12 +66,12 @@ run's Cost/Tokens filled.
 **Independent Test**: quickstart §2 — raised keys appear in the Jobs' manifests and `run.json`;
 removing them returns new runs to the floors.
 
-- [ ] T018 [P] [US1] Go tests in `internal/pipeline/item_test.go` and `internal/author/job_test.go`: grader and prefetch Jobs carry the raised CPU; the grader's `command_timeout_s` and the worker prompt's stated timeout equal the resolved value; the author Job carries the author budget
-- [ ] T019 [US1] Add keys `FORGE_GRADER_CPU`, `FORGE_COMMAND_TIMEOUT_S`, `FORGE_AUTHOR_CPU`, `FORGE_AUTHOR_MEMORY`, `FORGE_AUTHOR_DEADLINE_S` in `internal/config/targets.go` (existing `FORGE_GRADER_MEMORY` and `FORGE_GRADER_DEADLINE_S` move to the resolver)
-- [ ] T020 [US1] Use the resolved grader budget for grader and prefetch Jobs and `commandTimeout()` in `internal/pipeline/item.go` (replacing lines 486–526's catalog-plus-override logic)
-- [ ] T021 [US1] (deadline done 2026-11-26: `FORGE_AUTHOR_DEADLINE_S`, raise-only, `images.AuthorDeadline`; CPU and memory still to come) Template the author Job's limits (`pilot/manifests/author-job.yaml.tmpl`) and take its deadline from the author budget in `internal/author/job.go` and `internal/cli/author.go`; draft checks (`author check`) use the grader budget
-- [ ] T022 [US1] Record the budget in the draft's `draft.json` (`internal/author/`), resolved at `author check` start
-- [ ] T023 [P] [US1] `./chalkeus forge targets` prints each target's raised keys (`internal/cli/targets.go`)
+- [X] T018 [P] [US1] Go tests in `internal/pipeline/item_test.go` and `internal/author/job_test.go`: grader and prefetch Jobs carry the raised CPU; the grader's `command_timeout_s` and the worker prompt's stated timeout equal the resolved value; the author Job carries the author budget
+- [X] T019 [US1] Add keys `FORGE_GRADER_CPU`, `FORGE_COMMAND_TIMEOUT_S`, `FORGE_AUTHOR_CPU`, `FORGE_AUTHOR_MEMORY`, `FORGE_AUTHOR_DEADLINE_S` in `internal/config/targets.go` (existing `FORGE_GRADER_MEMORY` and `FORGE_GRADER_DEADLINE_S` move to the resolver)
+- [X] T020 [US1] Use the resolved grader budget for grader and prefetch Jobs and `commandTimeout()` in `internal/pipeline/item.go` (replacing lines 486–526's catalog-plus-override logic)
+- [X] T021 [US1] (deadline done 2026-11-26: `FORGE_AUTHOR_DEADLINE_S`, raise-only, `images.AuthorDeadline`; CPU and memory still to come) Template the author Job's limits (`pilot/manifests/author-job.yaml.tmpl`) and take its deadline from the author budget in `internal/author/job.go` and `internal/cli/author.go`; draft checks (`author check`) use the grader budget Done: `${AUTHOR_CPU}`/`${AUTHOR_MEMORY}` in the template, `JobEnv.CPU/Memory` from `images.TargetBudget(...).Author`; draft checks grade with `itemGrading`, which reads the run budget's grader role.
+- [X] T022 [US1] Record the budget in the draft's `draft.json` (`internal/author/`), resolved at `author check` start
+- [X] T023 [P] [US1] `./chalkeus forge targets` prints each target's raised keys (`internal/cli/targets.go`)
 
 **Checkpoint**: quickstart §2 passes.
 
@@ -84,10 +84,10 @@ removing them returns new runs to the floors.
 **Independent Test**: quickstart §3.1 — `FORGE_GRADER_CPU=64` on kind fails doctor with the local
 message; `forge run` refuses to start.
 
-- [ ] T024 [P] [US2] Go tests in `internal/doctor/capacity_test.go` with fake node/pod/quota/limitrange lists: pass with headroom; local fail message; remote fail message; quota fail naming the quota and namespace; unreadable nodes → warn (contracts/capacity.md, verbatim message shapes)
-- [ ] T025 [US2] Implement `capacity.Check(c *k8s.Client, kubeContext string, b budget.Budget) Result` in `internal/doctor/capacity.go`: largest role by limits vs the largest schedulable node's allocatable minus requests of Chalkeus's running pods; `ResourceQuota` `limits.cpu`/`limits.memory` and `LimitRange` max where readable; local when the context is `paths.Context`, else remote (research R3)
-- [ ] T026 [US2] Add the `== capacity` area to `internal/doctor/doctor.go` for `--target`
-- [ ] T027 [US2] Call `capacity.Check` before staging in `forge run` (`internal/pipeline/`) and `forge author check` (`internal/author/check.go`); a fail refuses with exit 2 and `CAPACITY_INSUFFICIENT`; record `capacity` in `run.json`/`draft.json` and event `capacity_checked`
+- [X] T024 [P] [US2] Go tests in `internal/doctor/capacity_test.go` with fake node/pod/quota/limitrange lists: pass with headroom; local fail message; remote fail message; quota fail naming the quota and namespace; unreadable nodes → warn (contracts/capacity.md, verbatim message shapes)
+- [X] T025 [US2] Implement `capacity.Check(c *k8s.Client, kubeContext string, b budget.Budget) Result` in `internal/doctor/capacity.go`: largest role by limits vs the largest schedulable node's allocatable minus requests of Chalkeus's running pods; `ResourceQuota` `limits.cpu`/`limits.memory` and `LimitRange` max where readable; local when the context is `paths.Context`, else remote (research R3) Done: `doctor.Check(l Lister, local, profile, raised, roles)` in `internal/doctor/capacity.go` (a `Lister` instead of `*k8s.Client`, so tests use fake lists; `k8s.Client` satisfies it).
+- [X] T026 [US2] Add the `== capacity` area to `internal/doctor/doctor.go` for `--target`
+- [X] T027 [US2] Call `capacity.Check` before staging in `forge run` (`internal/pipeline/`) and `forge author check` (`internal/author/check.go`); a fail refuses with exit 2 and `CAPACITY_INSUFFICIENT`; record `capacity` in `run.json`/`draft.json` and event `capacity_checked` Done: `forge run` refuses before the mode (exit 2), recording `run.json.capacity` and `capacity_checked`; `author check` via `author.Env.Capacity` (`pipeline.DraftCapacity`), recording `draft.json.capacity`.
 
 **Checkpoint**: quickstart §3.1 passes.
 
@@ -99,9 +99,9 @@ message; `forge run` refuses to start.
 
 **Independent Test**: quickstart §3.2.
 
-- [ ] T028 [P] [US3] Go test in `internal/runner/runner_test.go`: a pod with `PodScheduled=False`, reason `Unschedulable`, message containing `Insufficient cpu` for over 120 s → `Wait` returns `Unschedulable`; a pod scheduled after 30 s → normal outcome
-- [ ] T029 [US3] `internal/runner/runner.go` `Wait`: detect the unschedulable pod (120 s wait limit, not a profile key) and return `Unschedulable`
-- [ ] T030 [US3] Handle `Unschedulable` in `internal/worker/worker.go`, `internal/grader/`, the prefetch and `internal/author/`: delete the namespace, emit `capacity_stop` (role, pod reason, waited seconds), stop the run with `CAPACITY_UNSCHEDULABLE` and the contracts/capacity.md message; do not advance the attempt counter or record spend
+- [X] T028 [P] [US3] Go test in `internal/runner/runner_test.go`: a pod with `PodScheduled=False`, reason `Unschedulable`, message containing `Insufficient cpu` for over 120 s → `Wait` returns `Unschedulable`; a pod scheduled after 30 s → normal outcome Done: `TestWaitUnschedulable` with a fake clientset (also: an untolerated taint is not a capacity stop).
+- [X] T029 [US3] `internal/runner/runner.go` `Wait`: detect the unschedulable pod (120 s wait limit, not a profile key) and return `Unschedulable` Done: in `k8s.WaitJob` (`k8s.UnschedulableWait`, 120 s; `PodUnschedulable`), surfaced as `runner.Unschedulable`; `Status` records the scheduler's message.
+- [X] T030 [US3] Handle `Unschedulable` in `internal/worker/worker.go`, `internal/grader/`, the prefetch and `internal/author/`: delete the namespace, emit `capacity_stop` (role, pod reason, waited seconds), stop the run with `CAPACITY_UNSCHEDULABLE` and the contracts/capacity.md message; do not advance the attempt counter or record spend Done: worker (`worker.CapacityUnschedulable`, no frame so no spend), item grader and baseline, prefetch and the author job; `pipeline.capacityStop` emits `capacity_stop` and fails the run before the attempt is recorded. The worker's own namespace is deleted as before (`Runner.Delete`), the grading namespace by `fail`.
 
 **Checkpoint**: quickstart §3.2 passes.
 
@@ -113,9 +113,9 @@ message; `forge run` refuses to start.
 
 **Independent Test**: approving a raised-budget run shows each role with raised values marked; `run.json.budget` matches.
 
-- [ ] T031 [P] [US4] Go tests in `internal/pipeline/pipeline_test.go` and `internal/audit/audit_test.go`: the mode text lists every role's CPU, memory and times and marks raised keys; "catalog budget" when none; the audit fails when `run.json.budget` differs from the approved mode's, and skips evidence without `budget`
-- [ ] T032 [US4] Mode summary in `internal/pipeline/pipeline.go` gains `budget`; terminal mode text and the GitHub decision comment (`internal/ghloop/`) print it
-- [ ] T033 [US4] New audit check in `internal/audit/audit.go` comparing `run.json.budget` with the approved mode (runs recorded after this feature only, FR-022-style compatibility)
+- [X] T031 [P] [US4] Go tests in `internal/pipeline/pipeline_test.go` and `internal/audit/audit_test.go`: the mode text lists every role's CPU, memory and times and marks raised keys; "catalog budget" when none; the audit fails when `run.json.budget` differs from the approved mode's, and skips evidence without `budget` Done: `TestRolesLine` (images: the roles' budget is formatted in `images.Budget.RolesLine`, so the test lives there) and `TestAU17` (audit).
+- [X] T032 [US4] Mode summary in `internal/pipeline/pipeline.go` gains `budget`; terminal mode text and the GitHub decision comment (`internal/ghloop/`) print it Done: `RolesLine` follows the budget line in the terminal mode text and the GitHub decision text (`modeExtraGitHub`, which `decisions` posts); an item run's mode records it as `budget_roles`.
+- [X] T033 [US4] New audit check in `internal/audit/audit.go` comparing `run.json.budget` with the approved mode (runs recorded after this feature only, FR-022-style compatibility) Done: AU17 in `internal/audit/budget.go`; no row for runs whose mode has no `budget_roles`.
 
 **Checkpoint**: SC-005 holds on a fixture run.
 
@@ -127,14 +127,14 @@ message; `forge run` refuses to start.
 
 **Independent Test**: `docs/targets.md` has the catalog table, every key and floor, the capacity messages, and slow-vs-never-exits with the documcp example; the docs check passes.
 
-- [ ] T034 [US5] Add "Sizing a target" to `docs/targets.md`: catalog budgets per toolchain and role, each key with its floor (contracts/profile-keys.md), the capacity messages (contracts/capacity.md), deadline stops and what their evidence holds, and how to tell a slow test command from one that never exits (Jest in band on 2 CPUs; `--forceExit`; documcp)
-- [ ] T035 [P] [US5] Add `CAPACITY_INSUFFICIENT`, `CAPACITY_UNSCHEDULABLE` and the deadline-stop retry text to `docs/troubleshooting.md`
+- [X] T034 [US5] Add "Sizing a target" to `docs/targets.md`: catalog budgets per toolchain and role, each key with its floor (contracts/profile-keys.md), the capacity messages (contracts/capacity.md), deadline stops and what their evidence holds, and how to tell a slow test command from one that never exits (Jest in band on 2 CPUs; `--forceExit`; documcp)
+- [X] T035 [P] [US5] Add `CAPACITY_INSUFFICIENT`, `CAPACITY_UNSCHEDULABLE` and the deadline-stop retry text to `docs/troubleshooting.md`
 
 ---
 
 ## Phase 8: Polish
 
-- [ ] T036 Run `go vet ./... && go test ./...` and `python3 -m unittest discover pilot/images/tests`; fix what they find
+- [X] T036 Run `go vet ./... && go test ./...` and `python3 -m unittest discover pilot/images/tests`; fix what they find
 - [ ] T037 Run quickstart §1–§3 on the 025 integration harness and §4 live on documcp; record the evidence under `specs/030-resource-budgets/evidence/`
 
 ---

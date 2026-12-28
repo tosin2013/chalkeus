@@ -533,6 +533,9 @@ func Dir(d string, keyFiles, envFiles []string, final bool) ([]evidence.CheckRow
 	if r, ok := budgetAU16(d); ok { // 059 part 2: per-item budget
 		rows = append(rows, r)
 	}
+	if r, ok := budgetAU17(d); ok { // 030: the roles' budget is the approved one
+		rows = append(rows, r)
+	}
 	// AU12 (025): a run made in test mode (fake GitHub, stub harness) is never evidence. Records
 	// without test_mode (every real one) get no AU12 row, so their audit is unchanged.
 	var cfg map[string]any

@@ -19,11 +19,15 @@ type Handle struct {
 // Runner is the backend interface (constitution VI, PRD F10).
 type Runner interface {
 	Submit(kind, namespace, name, manifest string, ownNamespace bool) (Handle, error)
-	Wait(h Handle, timeout time.Duration) string // Complete | Failed | DeadlineExceeded | Timeout
+	Wait(h Handle, timeout time.Duration) string // Complete | Failed | DeadlineExceeded | Unschedulable | Timeout
 	Collect(h Handle) string                     // the unit's stdout (where the result frame lives)
 	Status(h Handle) map[string]any
 	Delete(h Handle)
 }
+
+// Unschedulable is Wait's outcome when the unit's pod could not be scheduled for lack of CPU or
+// memory for k8s.UnschedulableWait (030 US3). Callers stop the run with CAPACITY_UNSCHEDULABLE.
+const Unschedulable = "Unschedulable"
 
 // Jobs is the plain Kubernetes Jobs backend.
 type Jobs struct{ C *k8s.Client }
@@ -72,8 +76,12 @@ func (j Jobs) Status(h Handle) map[string]any {
 	if pod != "" {
 		podV = pod
 	}
-	return map[string]any{"job_status": job["status"], "pod": podV, "pod_phase": st["phase"], "pod_reason": st["reason"],
+	out := map[string]any{"job_status": job["status"], "pod": podV, "pod_phase": st["phase"], "pod_reason": st["reason"],
 		"container_terminated": term}
+	if ok, msg := j.C.PodUnschedulable(h.Namespace, h.Name); ok { // 030 T030: the scheduler's reason
+		out["unschedulable"] = msg
+	}
+	return out
 }
 
 func (j Jobs) Delete(h Handle) {

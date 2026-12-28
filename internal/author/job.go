@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -40,7 +41,10 @@ type JobEnv struct {
 	TokenCap   string
 	ModelFiles []string // the worker's opencode.json and key file (the only Secret)
 	Deadline   int      // seconds
-	FreeModels bool     // the target opted in to OpenCode's free models
+	// CPU and Memory are the author container's limits (030 T021: the author budget); "" = 2 / 2Gi.
+	CPU        string
+	Memory     string
+	FreeModels bool // the target opted in to OpenCode's free models
 	// Checks runs A01-A05 against the running author namespace (nil skips them, in tests).
 	Checks func(ns, draftID string) []AuthorCheck
 }
@@ -68,14 +72,15 @@ func RunJob(ctx context.Context, je JobEnv, d *Draft, attempt int, prompt string
 	}
 	je.Cluster.DeleteNS(ns, true)
 	defer je.Cluster.DeleteNS(ns, false)
-	nsYAML, err := k8s.Render(filepath.Join(je.Manifests, "author-ns.yaml.tmpl"), map[string]string{"NS": ns, "DRAFT_ID": d.ID})
+	nsYAML, err := k8s.Render(filepath.Join(je.Manifests, "author-ns.yaml.tmpl"), map[string]string{"NS": ns, "DRAFT_ID": d.ID,
+		"AUTHOR_CPU": orDefault(je.CPU, "2"), "AUTHOR_MEMORY": orDefault(je.Memory, "2Gi")}) // 030: the quota fits the author's budget
 	if err != nil {
 		return fail("harness_error", err)
 	}
 	jobYAML, err := k8s.Render(filepath.Join(je.Manifests, "author-job.yaml.tmpl"), map[string]string{"NS": ns,
 		"DEADLINE": fmt.Sprint(je.Deadline), "TOOLS_IMAGE": je.Images["tools"], "WORKER_IMAGE": je.Images["worker"],
 		"PILOT_MODEL": je.Model, "SPEND_CAP": je.SpendCap, "TOKEN_CAP": je.TokenCap, "INPUT_LIMIT": "1Gi",
-		"DISABLE_FREE_MODELS": disableFree(je.FreeModels)})
+		"DISABLE_FREE_MODELS": disableFree(je.FreeModels), "AUTHOR_CPU": orDefault(je.CPU, "2"), "AUTHOR_MEMORY": orDefault(je.Memory, "2Gi")})
 	if err != nil {
 		return fail("harness_error", err)
 	}
@@ -106,6 +111,10 @@ func RunJob(ctx context.Context, je JobEnv, d *Draft, attempt int, prompt string
 	}
 	defer je.Runner.Delete(h)
 	if err := je.Cluster.StageInputs(ns, "author", "receiver", "/stage", inTar, 5*time.Minute); err != nil {
+		var ue *k8s.UnschedulableError
+		if errors.As(err, &ue) { // 030 US3: the author pod never started
+			return fail("CAPACITY_UNSCHEDULABLE", fmt.Errorf("author pod waited %d s: %s", int(k8s.UnschedulableWait.Seconds()), ue.Reason))
+		}
 		return fail("harness_error", err)
 	}
 	verbose.V(1, "author %s: inputs staged (%d bytes), prompt %d bytes", ns, len(inTar), len(prompt))
@@ -122,6 +131,10 @@ func RunJob(ctx context.Context, je JobEnv, d *Draft, attempt int, prompt string
 		rec.Outcome = "cancelled"
 		return fail("cancelled", nil)
 	case rec.Outcome = <-done:
+	}
+	if rec.Outcome == runner.Unschedulable { // 030 US3: the author pod never ran
+		msg, _ := je.Runner.Status(h)["unschedulable"].(string)
+		return fail("CAPACITY_UNSCHEDULABLE", fmt.Errorf("author pod waited %d s: %s", int(k8s.UnschedulableWait.Seconds()), msg))
 	}
 	files, ferr := frame.Decode(je.Runner.Collect(h), "report.json")
 	if files == nil {
@@ -252,4 +265,11 @@ func disableFree(allow bool) string {
 		return "0"
 	}
 	return "1"
+}
+
+func orDefault(v, def string) string {
+	if v == "" {
+		return def
+	}
+	return v
 }

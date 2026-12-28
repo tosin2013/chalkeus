@@ -94,6 +94,11 @@ func Grade(l paths.Layout, c *k8s.Client, rn runner.Runner, run *evidence.Run, i
 		}
 		handle = &h
 		outcome := rn.Wait(h, (Timeout+60)*time.Second)
+		if outcome == runner.Unschedulable { // 030 US3
+			fail(CapacityUnschedulable, nil)
+			report["unschedulable"] = rn.Status(h)["unschedulable"]
+			return
+		}
 		if outcome == "DeadlineExceeded" || outcome == "Timeout" {
 			fail("grader_timeout", nil)
 			return

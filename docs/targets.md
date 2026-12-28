@@ -364,11 +364,14 @@ FORGE_GITHUB_ISSUES=off
   project wants a human sign-off on every change (for example a DCO policy), turn on **Settings →
   General → Require contributors to sign off on web-based commits** in the target repository:
   when you squash-merge a pilot PR in the web interface, GitHub adds **your** `Signed-off-by`.
-- **Optional keys** may only raise the toolchain's defaults: `FORGE_GRADER_MEMORY`,
-  `FORGE_GRADER_DEADLINE_S` and `FORGE_CACHE_SIZE`; for the agent's pod, `FORGE_WORKER_CPU`
+- **Optional keys** may only raise the toolchain's defaults: for the grader (and the prefetch,
+  which gets the same), `FORGE_GRADER_CPU`, `FORGE_GRADER_MEMORY` and `FORGE_GRADER_DEADLINE_S`,
+  and `FORGE_COMMAND_TIMEOUT_S` (each test command's timeout, at most the grader deadline);
+  `FORGE_CACHE_SIZE`; for the agent's pod, `FORGE_WORKER_CPU`
   (default `2`), `FORGE_WORKER_MEMORY` (default `2Gi`) and `FORGE_WORKER_DEADLINE_S` (seconds
-  per attempt, default 1200); for the test author's Job, `FORGE_AUTHOR_DEADLINE_S` (seconds per
-  author Job, default 1200). `FORGE_MAX_INPUT_MB` (default 50) limits the repository snapshot.
+  per attempt, default 1200); for the test author's Job, `FORGE_AUTHOR_CPU` (default `2`),
+  `FORGE_AUTHOR_MEMORY` (default `2Gi`) and `FORGE_AUTHOR_DEADLINE_S` (seconds per author Job,
+  default 1200). `./chalkeus forge targets` lists the keys each target raises. `FORGE_MAX_INPUT_MB` (default 50) limits the repository snapshot.
   A run keeps the budget it started with; delete a line to go back to the default for the next
   run. The worker stops the agent 2 minutes before its deadline, so an attempt that runs out of
   time still keeps its change, log, tokens and cost as evidence (it isn't graded), and the
@@ -444,6 +447,65 @@ FORGE_GITHUB_ISSUES=off
   `./chalkeus forge models` only when you name it with `--target`.
 - **The target repository can't be this one or any target's companion.** The pilot refuses
   with `TARGET_IS_CANARY`.
+
+<a id="sizing-a-target"></a>
+### Sizing a target
+
+Each pod a run starts gets a budget of CPU, memory and time: the **worker** (the agent), the
+**grader** (the project's tests, the baseline and each attempt's grade), the **prefetch** (the
+install command, same size as the grader) and the **test author's** draft job. The toolchain
+catalog (`pilot/images/toolchains.json`) sets the default for each; for every catalog toolchain
+today (`node24`, `python3.13`, `go`, `jdk21-maven`) that is:
+
+| Role | CPU | Memory | Time |
+|---|---|---|---|
+| worker | 2 | 2Gi | 1,200 s per attempt (the agent stops 2 minutes before) |
+| grader and prefetch | 2 | 2Gi | 900 s per job; 600 s per test command |
+| test author | 2 | 2Gi | 1,200 s per draft job |
+
+A target profile may only **raise** these values; a lower or malformed value refuses the profile
+with `TARGET_INVALID`. The catalog value is each key's floor:
+
+| Key | Role | Unit |
+|---|---|---|
+| `FORGE_WORKER_CPU`, `FORGE_WORKER_MEMORY`, `FORGE_WORKER_DEADLINE_S` | worker | CPU (`2`, `3500m`), memory (`4Gi`), seconds |
+| `FORGE_GRADER_CPU`, `FORGE_GRADER_MEMORY`, `FORGE_GRADER_DEADLINE_S` | grader and prefetch | CPU, memory, seconds |
+| `FORGE_COMMAND_TIMEOUT_S` | each test command in the grader | seconds, at most the grader deadline |
+| `FORGE_AUTHOR_CPU`, `FORGE_AUTHOR_MEMORY`, `FORGE_AUTHOR_DEADLINE_S` | test author's draft job | CPU, memory, seconds |
+
+`FORGE_WORKER_DEADLINE_S` must be above 180 seconds (the agent's 2-minute stop plus a minute).
+`./chalkeus forge targets` lists the keys each target raises. The run's mode approval lists every
+role's budget, with a `*` on each raised value (or says the catalog budget is used); `run.json`
+records the budget, a resumed run keeps it, and audit row AU17 checks the run used the budget you
+approved. A draft check records its budget in `draft.json`.
+
+**Will it fit?** `./chalkeus forge doctor --target <name>` has a `== capacity` area: it compares the
+largest role's limits with what the cluster's nodes have free after Chalkeus's own pods, and with
+any ResourceQuota or LimitRange on the run namespaces. `forge run` and `forge author check` run
+the same check before they stage anything:
+
+```
+  FAIL CAPACITY_INSUFFICIENT: grader needs 4 CPU / 4Gi (FORGE_GRADER_CPU=4); this machine's cluster can give 3.5 CPU / 5.2Gi.
+       Give your container runtime more CPU (Docker Desktop: Settings → Resources), or lower FORGE_GRADER_CPU in targets/documcp.env (floor 2).
+```
+
+On a remote cluster the message names the largest schedulable node and suggests a larger node
+size; a quota names the quota. If doctor can't read the nodes it warns and the run goes on; a pod
+that can't then be scheduled for lack of CPU or memory stops the run after 2 minutes
+(`CAPACITY_UNSCHEDULABLE`), without counting an attempt or spending anything.
+
+**Deadline stops.** A worker that reaches its deadline keeps its change, log, tokens and cost as
+evidence; the attempt isn't graded, and the retry question says how far it got. A grader or
+prefetch job that reaches its deadline fails the grade (`grader_timeout`) or the preparation
+(`PREFETCH_FAILED`), and a test command that outlives `FORGE_COMMAND_TIMEOUT_S` is killed and
+counts as failed.
+
+**Slow, or never exits?** A test command that is merely slow on 2 CPUs finishes when given more
+time or CPU; one that never exits (an open handle, a watcher) times out at any budget. Run the
+command locally first: if it hangs after printing its summary, fix the command, not the budget.
+For example documcp's Jest suite runs in band (`--runInBand`) and, on 2 CPUs, needed both more
+time and `--forceExit` (Jest otherwise waits for handles the tests leave open). Raise
+`FORGE_GRADER_CPU` or `FORGE_COMMAND_TIMEOUT_S` only for a suite that does finish.
 
 ### Installs that build native code or download files
 

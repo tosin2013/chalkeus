@@ -61,6 +61,12 @@ type Target struct {
 	MaxWorkerDeadlineS int
 	// AuthorDeadlineS raises the test author Job's active deadline (030 T021; default 1200 s).
 	AuthorDeadlineS int
+	// 030 Phase 3, raise-only like the worker's: the grader's (and prefetch's) CPU, each test
+	// command's timeout in the grader, and the test author Job's CPU and memory.
+	GraderCPU       string
+	CommandTimeoutS int
+	AuthorCPU       string
+	AuthorMemory    string
 	CacheSize       string // optional override
 	MaxInputMB      int
 	PublisherEnv    string // token mode: targets/<name>.publisher.env
@@ -321,7 +327,9 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 		GithubIssues: v["PILOT_GITHUB_ISSUES"], GithubApprovals: v["PILOT_GITHUB_APPROVALS"],
 		GraderMemory: v["PILOT_GRADER_MEMORY"], CacheSize: v["PILOT_CACHE_SIZE"], MaxInputMB: 50,
 		WorkerCPU: strings.TrimSpace(v["PILOT_WORKER_CPU"]), WorkerMemory: strings.TrimSpace(v["PILOT_WORKER_MEMORY"]),
-		AuthorAuto: strings.TrimSpace(v["PILOT_AUTHOR_AUTO"]), AuthorIntervalS: 120, AuthorAttempts: 2,
+		GraderCPU: strings.TrimSpace(v["PILOT_GRADER_CPU"]), AuthorCPU: strings.TrimSpace(v["PILOT_AUTHOR_CPU"]),
+		AuthorMemory: strings.TrimSpace(v["PILOT_AUTHOR_MEMORY"]),
+		AuthorAuto:   strings.TrimSpace(v["PILOT_AUTHOR_AUTO"]), AuthorIntervalS: 120, AuthorAttempts: 2,
 		SliceRuns: strings.TrimSpace(v["PILOT_SLICE_RUNS"]), FreeModels: strings.TrimSpace(v["PILOT_ALLOW_FREE_MODELS"]), RetryFeedback: strings.TrimSpace(v["PILOT_RETRY_FEEDBACK"]),
 		ProposeLabel: strings.TrimSpace(v["PILOT_PROPOSE_LABEL"]), StepIntervalS: 120,
 		AuthorModel: strings.TrimSpace(v["PILOT_AUTHOR_MODEL"]), HiddenTestCommand: strings.TrimSpace(v["PILOT_HIDDEN_TEST_COMMAND"]),
@@ -461,10 +469,12 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 			return Target{}, invalid(k, "must be on or off")
 		}
 	}
-	if t.WorkerCPU != "" && !cpuRE.MatchString(t.WorkerCPU) {
-		return Target{}, invalid("PILOT_WORKER_CPU", "must be a CPU quantity like 2, 1.5 or 3500m")
+	for k, x := range map[string]string{"PILOT_WORKER_CPU": t.WorkerCPU, "PILOT_GRADER_CPU": t.GraderCPU, "PILOT_AUTHOR_CPU": t.AuthorCPU} {
+		if x != "" && !cpuRE.MatchString(x) {
+			return Target{}, invalid(k, "must be a CPU quantity like 2, 1.5 or 3500m")
+		}
 	}
-	for k, x := range map[string]string{"PILOT_GRADER_MEMORY": t.GraderMemory, "PILOT_CACHE_SIZE": t.CacheSize, "PILOT_WORKER_MEMORY": t.WorkerMemory} {
+	for k, x := range map[string]string{"PILOT_GRADER_MEMORY": t.GraderMemory, "PILOT_CACHE_SIZE": t.CacheSize, "PILOT_WORKER_MEMORY": t.WorkerMemory, "PILOT_AUTHOR_MEMORY": t.AuthorMemory} {
 		if x != "" && !quantityRE.MatchString(x) {
 			return Target{}, invalid(k, "must be a quantity like 2Gi or 512Mi")
 		}
@@ -473,7 +483,7 @@ func parseTarget(name string, v map[string]string, c *Config) (Target, error) {
 		"PILOT_WORKER_DEADLINE_S": &t.WorkerDeadlineS, "PILOT_AUTHOR_DEADLINE_S": &t.AuthorDeadlineS,
 		"PILOT_AUTHOR_INTERVAL_S": &t.AuthorIntervalS, "PILOT_AUTHOR_AUTO_ATTEMPTS": &t.AuthorAttempts,
 		"PILOT_STEP_INTERVAL_S": &t.StepIntervalS, "PILOT_REFERENCE_REPEATS": &t.ReferenceRepeats,
-		"PILOT_MAX_WORKER_DEADLINE_S": &t.MaxWorkerDeadlineS} {
+		"PILOT_MAX_WORKER_DEADLINE_S": &t.MaxWorkerDeadlineS, "PILOT_COMMAND_TIMEOUT_S": &t.CommandTimeoutS} {
 		if x := v[k]; x != "" {
 			n, err := strconv.Atoi(x)
 			if err != nil || n <= 0 {

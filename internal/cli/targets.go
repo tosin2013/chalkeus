@@ -54,7 +54,11 @@ func runTargets(cmd *cobra.Command, _ []string) error {
 		if regs == "" {
 			regs = "-"
 		}
-		fmt.Fprintf(out, "%s\t%s@%s\ttoolchain=%s\tregistries=%s\tcompanion=%s\tlevel=%s\n", t.Name, t.Repo, t.Branch, t.Toolchain, regs, companionRef(t), t.SecurityLevel)
+		raised := "-" // 030 T023: the budget keys this profile raises above the catalog
+		if r := images.TargetBudget(l, t).Raised; len(r) > 0 {
+			raised = strings.Join(r, ",")
+		}
+		fmt.Fprintf(out, "%s\t%s@%s\ttoolchain=%s\tregistries=%s\tcompanion=%s\tlevel=%s\traised=%s\n", t.Name, t.Repo, t.Branch, t.Toolchain, regs, companionRef(t), t.SecurityLevel, raised)
 	}
 	return nil
 }

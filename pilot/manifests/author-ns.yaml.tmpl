@@ -21,8 +21,8 @@ spec:
     count/configmaps: "2"
     requests.cpu: "1"
     requests.memory: 1Gi
-    limits.cpu: "2"
-    limits.memory: 2Gi
+    limits.cpu: "${AUTHOR_CPU}"
+    limits.memory: ${AUTHOR_MEMORY}
 ---
 apiVersion: v1
 kind: LimitRange

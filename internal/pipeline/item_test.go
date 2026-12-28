@@ -66,10 +66,31 @@ func TestItemRunInputs(t *testing.T) {
 	if g.NS != "pilot-g-002" || g.CPU != "1" || g.Memory != "1Gi" || g.DeadlineS != 600 {
 		t.Fatalf("%+v", g)
 	}
+	// 030 FR-006: the budget is fixed in run.json; a profile change doesn't touch this run.
 	p.Target.Toolchain = "node24"
 	p.Target.GraderMemory = "4Gi"
-	if g := p.itemGrading(r); g.CPU != "2" || g.Memory != "4Gi" || g.DeadlineS != 900 {
+	if g := p.itemGrading(r); g.CPU != "1" || g.Memory != "1Gi" {
+		t.Fatalf("a resumed run keeps its budget: %+v", g)
+	}
+	// A new run: the catalog defaults raised by the profile (030 T018).
+	p.budget = nil
+	delete(r.State, "budget")
+	p.Target.GraderCPU, p.Target.CommandTimeoutS = "3", 800
+	if g := p.itemGrading(r); g.CPU != "3" || g.Memory != "4Gi" || g.DeadlineS != 900 {
 		t.Fatalf("catalog defaults raised by the profile: %+v", g)
+	}
+	if w := p.workerItem(r); w.CommandTimeout != 800 {
+		t.Fatalf("the worker's stated timeout is the resolved one: %d", w.CommandTimeout)
+	}
+	if bm := p.baselineMeta(r); bm["command_timeout_s"] != 800 {
+		t.Fatalf("the grader's command timeout is the resolved one: %v", bm["command_timeout_s"])
+	}
+	b := p.runBudget(r)
+	if b.Prefetch.CPU != "3" || b.Prefetch.Memory != "4Gi" || b.Prefetch.DeadlineS != 900 || b.Author.CPU != "2" {
+		t.Fatalf("the prefetch mirrors the grader: %+v", b)
+	}
+	if got := strings.Join(b.Raised, ","); got != "FORGE_GRADER_CPU,FORGE_GRADER_MEMORY,FORGE_COMMAND_TIMEOUT_S" {
+		t.Fatal(got)
 	}
 	m := p.baselineMeta(r)
 	if m["mode"] != "baseline" || m["attempt"] != 0 || m["base_revision"] != "s0" || m["hidden_mode"] != "overlay" {

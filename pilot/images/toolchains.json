@@ -2,22 +2,25 @@
   "go": {
     "image_key": "TOOLCHAIN_GO_IMAGE",
     "proxy": "env",
-    "worker": {"home": "1Gi", "tmp": "512Mi", "env": {}},
+    "worker": {"home": "1Gi", "tmp": "512Mi", "env": {}, "cpu": "2", "memory": "2Gi", "deadline_s": 1200},
     "grader": {"cpu": "2", "memory": "2Gi", "deadline_s": 900, "command_timeout_s": 600},
+    "author": {"cpu": "2", "memory": "2Gi", "deadline_s": 1200},
     "cache": {"size": "2Gi"}
   },
   "jdk21-maven": {
     "image_key": "TOOLCHAIN_JDK21_MAVEN_IMAGE",
     "proxy": "maven-settings",
-    "worker": {"home": "1Gi", "tmp": "512Mi", "env": {"MAVEN_OPTS": "-Xmx768m"}},
+    "worker": {"home": "1Gi", "tmp": "512Mi", "env": {"MAVEN_OPTS": "-Xmx768m"}, "cpu": "2", "memory": "2Gi", "deadline_s": 1200},
     "grader": {"cpu": "2", "memory": "2Gi", "deadline_s": 900, "command_timeout_s": 600},
+    "author": {"cpu": "2", "memory": "2Gi", "deadline_s": 1200},
     "cache": {"size": "2Gi"}
   },
   "node24": {
     "image_key": "TOOLCHAIN_NODE24_IMAGE",
     "proxy": "env",
-    "worker": {"home": "1Gi", "tmp": "512Mi", "env": {}},
+    "worker": {"home": "1Gi", "tmp": "512Mi", "env": {}, "cpu": "2", "memory": "2Gi", "deadline_s": 1200},
     "grader": {"cpu": "2", "memory": "2Gi", "deadline_s": 900, "command_timeout_s": 600},
+    "author": {"cpu": "2", "memory": "2Gi", "deadline_s": 1200},
     "cache": {"size": "2Gi"}
   },
   "python": {
@@ -25,13 +28,15 @@
     "proxy": "env",
     "worker": null,
     "grader": null,
+    "author": null,
     "cache": null
   },
   "python3.13": {
     "image_key": "TOOLCHAIN_PYTHON313_IMAGE",
     "proxy": "env",
-    "worker": {"home": "1Gi", "tmp": "512Mi", "env": {}},
+    "worker": {"home": "1Gi", "tmp": "512Mi", "env": {}, "cpu": "2", "memory": "2Gi", "deadline_s": 1200},
     "grader": {"cpu": "2", "memory": "2Gi", "deadline_s": 900, "command_timeout_s": 600},
+    "author": {"cpu": "2", "memory": "2Gi", "deadline_s": 1200},
     "cache": {"size": "2Gi"}
   }
 }

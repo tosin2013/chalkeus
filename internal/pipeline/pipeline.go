@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/tosin2013/chalkeus/internal/doctor"
 	"github.com/tosin2013/chalkeus/internal/scm"
 	"github.com/tosin2013/chalkeus/internal/scm/hosts"
 	"io"
@@ -252,8 +253,11 @@ func modeJSON(m map[string]any) string { return decisions.PyJSON(mustJSON(m)) }
 func mustJSON(v any) string { raw, _ := json.Marshal(v); return string(raw) }
 
 func (p *P) confirmMode(run *evidence.Run) (bool, string) {
-	p.runBudget(run)
+	b := p.runBudget(run)
 	mode := p.ModeOf()
+	if run.Kind() == evidence.KindItem && b.HasGrader() { // 030 T032: the roles' budget is part of what's approved (audit AU17)
+		mode["budget_roles"] = b.RolesLine()
+	}
 	run.State["proposed_mode"] = mode
 	_ = run.Save()
 	p.say("Run mode for this pilot: %s", modeJSON(mode))
@@ -429,6 +433,9 @@ func (p *P) runTask(run *evidence.Run, task string, startN int) int {
 			att = worker.RunAttempt(wd, run, p.Cfg, p.Imgs, task, n, clone, base)
 			_ = os.RemoveAll(clone)
 			verbose.V(1, "attempt %s/%d: worker %v (%v) after %s", task, n, att["state"], att["reason"], time.Since(started).Round(time.Second))
+			if att["reason"] == worker.CapacityUnschedulable {
+				return p.capacityStop(run, "worker", att["unschedulable"])
+			}
 		}
 		if att["state"] == "collected" {
 			started := time.Now()
@@ -440,6 +447,9 @@ func (p *P) runTask(run *evidence.Run, task string, startN int) int {
 				g = grader.Grade(p.L, p.C, p.Runner, run, p.Imgs, task, n)
 			}
 			logGrade(task, n, g, time.Since(started))
+			if g["failure"] == grader.CapacityUnschedulable {
+				return p.capacityStop(run, "grader", g["unschedulable"])
+			}
 			att["result"] = g["result"]
 			if g["result"] == "pass" {
 				att["state"] = "passed"
@@ -905,6 +915,90 @@ func deadlineNote(run *evidence.Run, task string, n int) string {
 		changed := len(anyList(a["changed_paths"]))
 		return fmt.Sprintf("  attempt %d stopped at the %s s deadline: %v tokens, $%v; changed %d file(s) (kept in the attempt's evidence, not graded).",
 			n, secs, sp["tokens"], sp["cost_usd"], changed)
+	}
+	return ""
+}
+
+// capacity is the capacity check (030 US2, contracts/capacity.md) for roles of budget b on the
+// run's cluster. With no cluster client (tests) it passes with nothing checked.
+func (p *P) capacity(b images.Budget, roles ...string) doctor.Capacity {
+	if p.C == nil {
+		return doctor.Capacity{Result: "pass", Cluster: "local", Message: "capacity: no cluster client"}
+	}
+	profile := ""
+	if !p.Target.Fixture {
+		profile = "targets/" + p.Target.Name + ".env"
+	}
+	return doctor.Check(p.C, true, profile, b.Raised, doctor.Roles(b, images.TargetFloors(p.L, p.Target), roles...))
+}
+
+// checkCapacity records the run's capacity check in run.json and as event capacity_checked, before
+// anything is staged (FR-010). A fail refuses the run.
+func (p *P) checkCapacity(run *evidence.Run) (doctor.Capacity, bool) {
+	c := p.capacity(p.runBudget(run), "worker", "grader")
+	var stored map[string]any
+	if j, err := json.Marshal(c); err == nil {
+		_ = json.Unmarshal(j, &stored)
+	}
+	run.State["capacity"] = stored
+	_ = run.Save()
+	_ = run.Event("prepare", nil, nil, "capacity_checked", c.Result+" "+c.Role)
+	return c, !c.Fail()
+}
+
+// DraftCapacity is `author check`'s capacity check (030 T027): the grader's role sizes the check.
+// It returns the result to record in draft.json and, on a fail, the refusal text.
+func (p *P) DraftCapacity() (any, string) {
+	c := p.capacity(images.TargetBudget(p.L, p.Target), "grader")
+	if c.Fail() {
+		return c, c.Refusal()
+	}
+	return c, ""
+}
+
+// StoppedForCapacity is the final state of a run stopped because a pod could not be scheduled for
+// lack of CPU or memory (030 US3, contracts/capacity.md).
+const StoppedForCapacity = "stopped(capacity)"
+
+// capacityStop stops a run whose pod could not be scheduled for lack of CPU or memory (030 US3,
+// contracts/capacity.md): event capacity_stop with the role, the scheduler's reason and the wait,
+// the role's need and what to change, then the run ends stopped(capacity) with reason
+// CAPACITY_UNSCHEDULABLE. The caller records no attempt and no spend.
+func (p *P) capacityStop(run *evidence.Run, role string, reason any) int {
+	waited := int(k8s.UnschedulableWait.Seconds())
+	msg, _ := reason.(string)
+	_ = run.Event("capacity", nil, nil, "capacity_stop", fmt.Sprintf("%s pod waited %d s: %s", role, waited, msg))
+	p.say("stopped: CAPACITY_UNSCHEDULABLE: %s pod waited %d s: %s", role, waited, msg)
+	if line := p.capacityChange(run, role); line != "" {
+		p.say("  %s", line)
+	}
+	p.dropGrading(run)
+	run.State["stopped"] = map[string]any{"decision": "capacity", "role": role, "waited_s": waited, "reason": msg, "at": evidence.Now()}
+	_ = run.SetRunState(StoppedForCapacity, "CAPACITY_UNSCHEDULABLE")
+	_, _ = run.WriteSummary()
+	p.githubClose(run, "stopped (CAPACITY_UNSCHEDULABLE)")
+	return ExitFail
+}
+
+// capacityChange is the stop's second line: what the role needs and what to change.
+func (p *P) capacityChange(run *evidence.Run, role string) string {
+	b := p.runBudget(run)
+	keyRole := map[string]string{"prefetch": "grader"}[role]
+	if keyRole == "" {
+		keyRole = role
+	}
+	floors := images.TargetFloors(p.L, p.Target)
+	for _, r := range doctor.Roles(b, floors, keyRole) {
+		if r.Need.CPU == "" {
+			continue
+		}
+		up := strings.ToUpper(keyRole)
+		where := "the target profile"
+		if p.Target.Name != "" && !p.Target.Fixture {
+			where = "targets/" + p.Target.Name + ".env"
+		}
+		return fmt.Sprintf("%s needs %s CPU / %s. Give the cluster more CPU and memory, or lower FORGE_%s_CPU / FORGE_%s_MEMORY in %s (floor %s / %s).",
+			role, r.Need.CPU, r.Need.Memory, up, up, where, r.Floor.CPU, r.Floor.Memory)
 	}
 	return ""
 }
